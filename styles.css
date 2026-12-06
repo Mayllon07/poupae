@@ -2851,13 +2851,6 @@ html[data-theme="light"] .pref input:not(:checked)::after { background: #ffffff;
 .apoio h3 { font-size: 1.25rem; }
 .apoio-texto { color: var(--ink-2); }
 .apoio-valores button { min-height: 50px; font-size: 1rem; }
-.apoio-valores button.is-destaque {
-  border-color: transparent;
-  color: #04170f;
-  background: linear-gradient(120deg, var(--series-1), var(--series-1-soft));
-  box-shadow: var(--glow);
-}
-.apoio-valores button.is-destaque:hover { border-color: transparent; }
 /* quando se chega pelo menu ou pelo convite, o cartão "chama" uma vez */
 .apoio.is-chamando { animation: apoio-chama 1.3s var(--ease) 1; }
 @keyframes apoio-chama {
