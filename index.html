@@ -169,7 +169,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v43</span>
+          <span class="app-version">v44</span>
         </p>
       </section>
     </main>
@@ -544,6 +544,47 @@
 
             <section class="plan-grid" id="planDetails"></section>
 
+            <!-- simulador: só lê a meta, nunca muda o plano -->
+            <article class="sim glass pad">
+              <div class="card-head sim-head">
+                <div>
+                  <p class="eyebrow">Simulador</p>
+                  <h3>E se...?</h3>
+                  <p class="muted">Teste uma mudança sem mexer no seu plano.</p>
+                </div>
+                <div class="segmented" id="simModo" role="tablist" aria-label="Cenário">
+                  <button class="is-active" data-sim="extra" type="button" role="tab" aria-selected="true">Depositar a mais</button>
+                  <button data-sim="pausa" type="button" role="tab" aria-selected="false">Pausar</button>
+                  <span class="seg-glider" aria-hidden="true"></span>
+                </div>
+              </div>
+
+              <div id="simExtra" class="sim-painel">
+                <label class="field">
+                  <input id="simExtraValor" type="text" inputmode="decimal" autocomplete="off" data-money placeholder=" " />
+                  <span>Quanto a mais por mês? (R$)</span>
+                </label>
+                <div class="sim-chips" id="simExtraChips">
+                  <button type="button" data-valor="50">+ R$ 50</button>
+                  <button type="button" data-valor="100">+ R$ 100</button>
+                  <button type="button" data-valor="200">+ R$ 200</button>
+                  <button type="button" data-valor="500">+ R$ 500</button>
+                </div>
+              </div>
+
+              <div id="simPausa" class="sim-painel is-hidden">
+                <p class="sim-rotulo">Quantos meses sem depositar, a partir de hoje?</p>
+                <div class="sim-chips" id="simPausaChips">
+                  <button type="button" data-meses="1">1 mês</button>
+                  <button type="button" data-meses="2">2 meses</button>
+                  <button type="button" data-meses="3">3 meses</button>
+                  <button type="button" data-meses="6">6 meses</button>
+                </div>
+              </div>
+
+              <div id="simResultado" class="sim-resultado" aria-live="polite"></div>
+            </article>
+
             <div class="plan-split">
               <article class="glass pad">
                 <div class="card-head">
@@ -609,7 +650,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v43</span>
+              <span class="app-version">Poupaê v44</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">

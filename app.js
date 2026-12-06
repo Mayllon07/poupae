@@ -146,6 +146,13 @@ const els = {
 
   depositSearch: $("#depositSearch"),
   depositFilter: $("#depositFilter"),
+  simModo: $("#simModo"),
+  simExtra: $("#simExtra"),
+  simExtraValor: $("#simExtraValor"),
+  simExtraChips: $("#simExtraChips"),
+  simPausa: $("#simPausa"),
+  simPausaChips: $("#simPausaChips"),
+  simResultado: $("#simResultado"),
   depositList: $("#depositList"),
   awardsPill: $("#awardsPill"),
   awardsList: $("#awardsList"),
@@ -274,6 +281,7 @@ const state = {
   search: "",
   editing: false,
   step: 1,
+  sim: { modo: "extra", extra: 0, meses: 0 },
 };
 
 /* ── máscara de dinheiro (campos [data-money]) ───────────────
@@ -713,6 +721,111 @@ function renderPlan() {
 
   renderAnalytics();
   renderHistory();
+  renderSim();
+}
+
+/* ── simulador "E se...?" ────────────────────────────────── */
+/* Põe o deslizador de um .segmented embaixo do botão ativo. */
+function moverSegmento(grupo, btn) {
+  const glider = grupo.querySelector(".seg-glider");
+  if (!glider || !btn) return;
+  glider.style.width = `${btn.offsetWidth}px`;
+  glider.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+}
+
+const numeroSim = (rotulo, valor, detalhe = "", tom = "") => `
+  <div class="sim-num${tom ? ` is-${tom}` : ""}">
+    <span>${rotulo}</span>
+    <strong>${valor}</strong>
+    ${detalhe ? `<small>${detalhe}</small>` : ""}
+  </div>`;
+
+function resultadoExtra(goal) {
+  if (!state.sim.extra) {
+    return `<p class="sim-vazio">Digite um valor ou escolha uma das opções acima.</p>`;
+  }
+  const r = simularExtra(goal, state.sim.extra);
+  const extraTxt = currency.format(state.sim.extra);
+  const porDep = goal.frequency === "monthly"
+    ? ""
+    : ` (cerca de ${currency.format(r.porDeposito)} a mais em cada depósito ${freqLabel(goal.frequency)})`;
+
+  let titulo;
+  let nota;
+  if (r.depositosAMenos > 0) {
+    titulo = `Você chega lá <b>${fmtDuracao(r.diasAntes)} antes</b>.`;
+    nota = `Guardando ${extraTxt} a mais por mês${porDep}, o último depósito passa a ser o de ${fmtDate(r.novo.data)}, de ${currency.format(r.novo.ultimo)}.`;
+  } else {
+    titulo = "Ainda termina no mesmo depósito.";
+    nota = `Com ${extraTxt} a mais por mês${porDep}, o prazo não muda, mas o último depósito cai para ${currency.format(r.novo.ultimo)}.`;
+  }
+  if (r.atual.sobra > 0) {
+    nota += ` Atenção: no ritmo atual faltam ${currency.format(r.atual.sobra)} no fim do plano — use "Recalcular" para redistribuir.`;
+  }
+
+  return `
+    <p class="sim-titulo">${titulo}</p>
+    <div class="sim-numeros">
+      ${numeroSim("Termina em", fmtDate(r.novo.data), `antes: ${fmtDate(r.atual.data)}`, "bom")}
+      ${numeroSim("Depósitos", String(r.novo.depositos), r.depositosAMenos > 0 ? `${r.depositosAMenos} a menos` : "os mesmos")}
+    </div>
+    <p class="sim-nota">${nota}</p>`;
+}
+
+function resultadoPausa(goal) {
+  if (!state.sim.meses) {
+    return `<p class="sim-vazio">Escolha por quanto tempo você ficaria sem depositar.</p>`;
+  }
+  const meses = state.sim.meses;
+  const periodo = meses === 1 ? "1 mês" : `${meses} meses`;
+  const r = simularPausa(goal, meses);
+
+  if (!r.restantes) {
+    return `
+      <p class="sim-titulo">Pausar ${periodo} passa do prazo.</p>
+      <p class="sim-nota">Não sobra nenhum depósito até ${fmtDate(goal.deadline)}. Para pausar tanto tempo, seria preciso ampliar o prazo da meta em "Editar".</p>`;
+  }
+  if (!r.pulados) {
+    return `
+      <p class="sim-titulo">Nada muda.</p>
+      <p class="sim-nota">Nenhum depósito vence nos próximos ${periodo}: o próximo é em ${fmtDate(goal.deposits.find((d) => !d.paid).date)}.</p>`;
+  }
+
+  const cap = goal.monthlyCapacity;
+  const apertado = cap && r.mensalNovo > cap;
+  let nota = `Você pula ${r.pulados} depósito${r.pulados === 1 ? "" : "s"} e retoma em ${fmtDate(r.retomaEm)}, com ${r.restantes} depósitos até o prazo.`;
+  if (goal.strategy !== "fixed") nota += ` Na estratégia ${stratLabel(goal.strategy)}, o primeiro depois da pausa seria de ${currency.format(r.primeiro)}.`;
+  if (apertado) nota += ` Isso passa dos ${currency.format(cap)} por mês que você disse que consegue guardar.`;
+
+  return `
+    <p class="sim-titulo is-alerta">Cada depósito sobe <b>${r.aumento}%</b>.</p>
+    <div class="sim-numeros">
+      ${numeroSim("Depósito médio", currency.format(r.mediaNova), `hoje: ${currency.format(r.mediaAtual)}`, "alerta")}
+      ${numeroSim("Por mês", currency.format(r.mensalNovo), `hoje: ${currency.format(r.mensalAtual)}`, apertado ? "ruim" : "")}
+    </div>
+    <p class="sim-nota">${nota}</p>`;
+}
+
+function renderSim() {
+  const goal = state.goal;
+  if (!goal) return;
+  const { modo } = state.sim;
+  $$("#simModo [data-sim]").forEach((b) => {
+    const ativo = b.dataset.sim === modo;
+    b.classList.toggle("is-active", ativo);
+    b.setAttribute("aria-selected", String(ativo));
+  });
+  moverSegmento(els.simModo, els.simModo.querySelector(".is-active"));
+  els.simExtra.classList.toggle("is-hidden", modo !== "extra");
+  els.simPausa.classList.toggle("is-hidden", modo !== "pausa");
+  $$("#simExtraChips [data-valor]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.valor) === state.sim.extra));
+  $$("#simPausaChips [data-meses]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.meses) === state.sim.meses));
+
+  if (!pendentesDe(goal)) {
+    els.simResultado.innerHTML = `<p class="sim-vazio">Esta meta já está completa — não há o que simular.</p>`;
+    return;
+  }
+  els.simResultado.innerHTML = modo === "extra" ? resultadoExtra(goal) : resultadoPausa(goal);
 }
 
 const HISTORY_LABEL = { created: "Criada", edited: "Editada", recalculated: "Recalculada", deposit: "Depósito" };
@@ -2648,10 +2761,32 @@ els.depositFilter.addEventListener("click", (event) => {
   if (!btn) return;
   state.filter = btn.dataset.filter;
   $$("#depositFilter button").forEach((b) => b.classList.toggle("is-active", b === btn));
-  const glider = $(".seg-glider");
-  glider.style.width = `${btn.offsetWidth}px`;
-  glider.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+  moverSegmento(els.depositFilter, btn);
   renderDeposits();
+});
+
+els.simModo.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-sim]");
+  if (!btn || btn.dataset.sim === state.sim.modo) return;
+  state.sim.modo = btn.dataset.sim;
+  renderSim();
+});
+els.simExtraValor.addEventListener("input", () => {
+  state.sim.extra = parseMoney(els.simExtraValor.value);
+  renderSim();
+});
+els.simExtraChips.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-valor]");
+  if (!btn) return;
+  state.sim.extra = Number(btn.dataset.valor);
+  els.simExtraValor.value = fmtMoneyBR(state.sim.extra);
+  renderSim();
+});
+els.simPausaChips.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-meses]");
+  if (!btn) return;
+  state.sim.meses = Number(btn.dataset.meses);
+  renderSim();
 });
 
 els.planChart.addEventListener("pointermove", chartHover);
@@ -2730,7 +2865,11 @@ els.scroller.addEventListener("scroll", () => {
 let resizeTimer;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { moveGlider(); if (state.goal && state.authed) renderChart(); }, 180);
+  resizeTimer = setTimeout(() => {
+    moveGlider();
+    moverSegmento(els.simModo, els.simModo.querySelector(".is-active"));
+    if (state.goal && state.authed) renderChart();
+  }, 180);
 });
 
 /* redesenha o gráfico quando o container ganha largura real

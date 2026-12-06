@@ -267,6 +267,67 @@
         checaQue("valor negativo em guardado vira zero",
           sanitizeGoal({ name: "n", targetAmount: 100, currentAmount: -50, deposits: [] }).currentAmount === 0);
 
+        /* ── simulador ── */
+        // 12 depósitos mensais de R$ 100, de jan/2026 a dez/2026
+        const metaSim = (extra = {}) => ({
+          targetAmount: 1200,
+          currentAmount: 0,
+          frequency: "monthly",
+          strategy: "fixed",
+          deadline: "2026-12-01",
+          deposits: Array.from({ length: 12 }, (_, i) => ({
+            id: String(i + 1),
+            number: i + 1,
+            date: `2026-${String(i + 1).padStart(2, "0")}-01`,
+            amount: 100,
+            paid: false,
+            paidAt: "",
+            paidAmount: 0,
+          })),
+          ...extra,
+        });
+
+        grupo("simularExtra — depositar a mais");
+        const dobro = simularExtra(metaSim(), 100);
+        checa("R$ 100 a mais por mês dobra o ritmo: termina no 6º", dobro.novo.depositos, 6);
+        checa("termina em junho", dobro.novo.data, "2026-06-01");
+        checa("6 depósitos a menos", dobro.depositosAMenos, 6);
+        checa("sem extra, termina no último", dobro.atual.data, "2026-12-01");
+        const quebrado = simularExtra(metaSim(), 70);
+        checa("R$ 170 por mês: 7 cheios não bastam, termina no 8º", quebrado.novo.depositos, 8);
+        checa("o último só completa a diferença", quebrado.novo.ultimo, 10);
+        checa("extra zero não adianta nada", simularExtra(metaSim(), 0).diasAntes, 0);
+        checa("semanal converte o mensal por 4,33", simularExtra({ ...metaSim(), frequency: "weekly" }, 433).porDeposito, 100);
+        checaQue("depósitos já pagos ficam de fora", (() => {
+          const m = metaSim();
+          m.deposits[0].paid = true; m.deposits[0].paidAmount = 100;
+          m.deposits[1].paid = true; m.deposits[1].paidAmount = 100;
+          const r = simularExtra(m, 100);
+          return r.falta === 1000 && r.novo.depositos === 5 && r.novo.data === "2026-07-01";
+        })());
+        checa("meta completa devolve null", simularExtra({ ...metaSim(), currentAmount: 1200 }, 50), null);
+
+        grupo("simularPausa — ficar sem depositar");
+        const pausa = simularPausa(metaSim(), 3, new Date("2026-01-01T12:00:00"));
+        checa("3 meses pulam jan, fev e mar", pausa.pulados, 3);
+        checa("sobram 9 depósitos", pausa.restantes, 9);
+        checa("retoma em abril", pausa.retomaEm, "2026-04-01");
+        checa("média sobe de 100 para 133,33", [pausa.mediaAtual, pausa.mediaNova], [100, 133.33]);
+        checa("aumento de 33%", pausa.aumento, 33);
+        checa("pausar além do prazo não deixa depósito", simularPausa(metaSim(), 12, new Date("2026-01-01T12:00:00")).restantes, 0);
+        checa("pausa zero não pula nada", simularPausa(metaSim(), 0, new Date("2026-01-01T12:00:00")).pulados, 0);
+        checa("depósitos atrasados também são pulados",
+          simularPausa(metaSim(), 1, new Date("2026-03-15T12:00:00")).pulados, 4);
+
+        grupo("fmtDuracao — tempo por extenso");
+        checa("dias", fmtDuracao(5), "5 dias");
+        checa("um dia", fmtDuracao(1), "1 dia");
+        checa("semanas", fmtDuracao(21), "3 semanas");
+        checa("meses", fmtDuracao(183), "6 meses");
+        checa("um mês fica no singular", fmtDuracao(61), "2 meses");
+        checa("anos e meses", fmtDuracao(426), "1 ano e 2 meses");
+        checa("anos redondos", fmtDuracao(730), "2 anos");
+
         /* ── plural ── */
         grupo("freqPlural — concordância");
         checa("semanal", freqPlural("weekly"), "semanais");

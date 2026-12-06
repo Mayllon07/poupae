@@ -235,6 +235,101 @@ function healthOf(goal) {
   return { label: "Apertado", tone: "warn", title: "Seu prazo exige atenção", text: `O plano pede cerca de ${currency.format(need)} por mês, acima dos ${currency.format(cap)} informados. Ampliar o prazo ajuda.` };
 }
 
+/* ── simulador "E se...?" ────────────────────────────────── */
+/* Os dois cenários só leem a meta: nada aqui altera o plano.
+   Mesma conversão de período para mês usada em monthlyRequired. */
+const DEPOSITOS_POR_MES = { daily: 30, weekly: 4.33, monthly: 1 };
+
+function pendentesDe(goal) {
+  if (!goal) return null;
+  const pendentes = goal.deposits.filter((d) => !d.paid);
+  const falta = statsOf(goal).remaining;
+  if (!pendentes.length || falta <= 0) return null;
+  return { pendentes, falta };
+}
+
+/* "Se eu depositar R$ X a mais por mês, termino quando?"
+   Soma os depósitos pendentes, já com o extra, até cobrir o que falta.
+   O depósito em que a soma passa do que falta é o último — e ele só
+   precisa completar a diferença, não o valor cheio. */
+function simularExtra(goal, extraMensal) {
+  const base = pendentesDe(goal);
+  if (!base) return null;
+  const { pendentes, falta } = base;
+  const porDeposito = money(Math.max(0, Number(extraMensal) || 0) / (DEPOSITOS_POR_MES[goal.frequency] || 4.33));
+
+  const terminar = (extra) => {
+    let soma = 0;
+    for (let i = 0; i < pendentes.length; i += 1) {
+      const valor = money(pendentes[i].amount + extra);
+      if (money(soma + valor) >= falta) {
+        return { data: pendentes[i].date, depositos: i + 1, ultimo: money(falta - soma), sobra: 0 };
+      }
+      soma = money(soma + valor);
+    }
+    /* os pendentes não cobrem o que falta (houve depósitos pagos a
+       menos e o plano não foi recalculado): termina no último e sobra */
+    const ultimo = pendentes.at(-1);
+    return { data: ultimo.date, depositos: pendentes.length, ultimo: money(ultimo.amount + extra), sobra: money(falta - soma) };
+  };
+
+  const atual = terminar(0);
+  const novo = terminar(porDeposito);
+  const dias = Math.round((new Date(`${atual.data}T12:00:00`) - new Date(`${novo.data}T12:00:00`)) / 86400000);
+  return {
+    falta,
+    porDeposito,
+    atual,
+    novo,
+    diasAntes: Math.max(0, dias),
+    depositosAMenos: atual.depositos - novo.depositos,
+  };
+}
+
+/* "Se eu ficar N meses sem depositar, quanto sobe cada depósito?"
+   Pula os pendentes que vencem até N meses a partir de hoje (inclusive
+   os já atrasados) e redistribui o que falta entre os que sobram,
+   mantendo a estratégia e o prazo da meta. */
+function simularPausa(goal, meses, hoje = new Date()) {
+  const base = pendentesDe(goal);
+  if (!base) return null;
+  const { pendentes, falta } = base;
+  const fim = addPeriod(hoje, "monthly", Math.max(0, Number(meses) || 0));
+  const pulados = pendentes.filter((d) => new Date(`${d.date}T12:00:00`) < fim).length;
+  const restantes = pendentes.length - pulados;
+  const mediaAtual = money(falta / pendentes.length);
+  const porMes = DEPOSITOS_POR_MES[goal.frequency] || 4.33;
+
+  if (!restantes) return { falta, pulados, restantes, mediaAtual, mensalAtual: money(mediaAtual * porMes) };
+
+  const valores = buildAmounts(falta, restantes, goal.strategy);
+  const mediaNova = money(falta / restantes);
+  return {
+    falta,
+    pulados,
+    restantes,
+    mediaAtual,
+    mediaNova,
+    primeiro: valores[0],
+    retomaEm: pendentes[pulados].date,
+    aumento: Math.round((mediaNova / mediaAtual - 1) * 100),
+    mensalAtual: money(mediaAtual * porMes),
+    mensalNovo: money(mediaNova * porMes),
+  };
+}
+
+/* 12 dias, 3 semanas, 5 meses, 1 ano e 2 meses */
+function fmtDuracao(dias) {
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  if (dias < 14) return plural(dias, "dia", "dias");
+  if (dias < 60) return plural(Math.round(dias / 7), "semana", "semanas");
+  const meses = Math.round(dias / 30.44);
+  if (meses < 12) return plural(meses, "mês", "meses");
+  const anos = Math.floor(meses / 12);
+  const resto = meses % 12;
+  return resto ? `${plural(anos, "ano", "anos")} e ${plural(resto, "mês", "meses")}` : plural(anos, "ano", "anos");
+}
+
 /* ── consistência e leitura de comportamento ─────────────── */
 /* "no prazo" é até o fim do dia previsto, não o instante da data */
 const endOfDay = (iso) => new Date(`${String(iso).slice(0, 10)}T23:59:59`);

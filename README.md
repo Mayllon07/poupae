@@ -15,7 +15,8 @@ No ar em <https://mayllon07.github.io/poupae/>
 - **Início** — anel de progresso, indicadores, rota com os marcos e a ação
   recomendada do momento
 - **Metas** — todas as metas criadas, com progresso de cada uma
-- **Plano** — gráfico do planejado contra o realizado, detalhes e recálculo
+- **Plano** — gráfico do planejado contra o realizado, detalhes, recálculo e o
+  simulador "E se...?" (depositar a mais ou pausar, sem mexer no plano)
 - **Depósitos** — agenda completa, com busca e filtros
 - **Conquistas** — marcos liberados ao longo da jornada
 - **Conta** — dados de acesso

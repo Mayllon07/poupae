@@ -1698,6 +1698,59 @@ kbd {
 .plan-item strong { font-family: Sora, Inter, sans-serif; font-size: 1.24rem; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .plan-item p { font-size: 0.78rem; color: var(--ink-3); line-height: 1.45; }
 
+/* simulador "E se...?" */
+.sim { display: grid; gap: 16px; margin-top: 16px; }
+.sim-head { margin-bottom: 0; flex-wrap: wrap; }
+.sim-head h3 { margin: 2px 0 4px; }
+.sim-painel { display: grid; gap: 12px; }
+.sim-rotulo { font-size: 0.82rem; color: var(--ink-2); }
+.sim-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-chips button {
+  padding: 8px 14px;
+  border: 1px solid var(--glass-brd);
+  border-radius: 999px;
+  background: var(--glass-soft);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 200ms var(--ease), color 200ms var(--ease), background 200ms var(--ease), transform 420ms var(--mola);
+}
+.sim-chips button:hover { border-color: color-mix(in srgb, var(--series-1) 45%, transparent); color: var(--ink); }
+.sim-chips button:active { transform: scale(0.95); transition-duration: 110ms; }
+.sim-chips button.is-active {
+  border-color: color-mix(in srgb, var(--series-1) 60%, transparent);
+  background: color-mix(in srgb, var(--series-1) 16%, transparent);
+  color: var(--series-1-soft);
+}
+.sim-resultado { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sim-vazio { font-size: 0.85rem; color: var(--ink-3); }
+.sim-titulo { font-family: Sora, Inter, sans-serif; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; }
+.sim-titulo b { color: var(--series-1-soft); font-weight: 700; }
+.sim-titulo.is-alerta b { color: var(--warn); }
+.sim-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sim-num {
+  display: grid;
+  gap: 3px;
+  padding: 13px 15px;
+  border: 1px solid var(--glass-brd);
+  border-radius: var(--r-md);
+  background: var(--glass-soft);
+}
+.sim-num span { font-size: 0.68rem; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3); }
+.sim-num strong { font-family: Sora, Inter, sans-serif; font-size: 1.12rem; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sim-num small { font-size: 0.74rem; color: var(--ink-3); }
+.sim-num.is-bom strong { color: var(--series-1-soft); }
+.sim-num.is-alerta strong { color: var(--warn); }
+.sim-num.is-ruim strong { color: #f07a7a; }
+.sim-nota { font-size: 0.82rem; line-height: 1.55; color: var(--ink-2); }
+@media (max-width: 440px) {
+  .sim-numeros { grid-template-columns: 1fr; }
+  .sim-head .segmented { width: 100%; }
+  .sim-head .segmented button { flex: 1; }
+}
+
 /* depósitos */
 .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .filters .field-inline { min-width: 170px; }
