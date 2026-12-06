@@ -17,7 +17,7 @@ window.POUPAE_CONFIG = {
     /* nome e cidade do recebedor, como o banco mostra para quem paga
        (até 25 e 15 letras; acentos são removidos automaticamente) */
     nome: "Mayllon Araujo Silva",
-    cidade: "Conceição do", // como o Inter grava no código dele
+    cidade: "Brasil",
   },
 
   /* opcional: link de apoio mensal (Apoia.se, Catarse, Ko-fi...) */
