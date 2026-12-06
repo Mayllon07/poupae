@@ -85,6 +85,40 @@ window.Nuvem = (() => {
   const refPerfil = (s, uid) => s.ff.doc(s.db, "users", uid);
   const refMetas = (s, uid) => s.ff.collection(s.db, "users", uid, "goals");
 
+  /* ── estado da sincronização ────────────────────────────
+     Conta as gravações que ainda não tiveram resposta do servidor.
+     Sem internet, a promessa da gravação só se resolve quando a
+     conexão volta — então "pendente" e "na fila" são a mesma coisa. */
+  let pendentes = 0;
+  let falhou = false;
+  const ouvintesStatus = new Set();
+
+  function status() {
+    if (falhou) return "erro";
+    if (navigator.onLine === false) return pendentes ? "fila" : "offline";
+    return pendentes ? "salvando" : "salvo";
+  }
+  function avisarStatus() {
+    const atual = status();
+    ouvintesStatus.forEach((fn) => fn(atual));
+  }
+  function acompanhar(promessa) {
+    pendentes++;
+    falhou = false;
+    avisarStatus();
+    return promessa.then(
+      (valor) => { pendentes = Math.max(0, pendentes - 1); avisarStatus(); return valor; },
+      (erro) => { pendentes = Math.max(0, pendentes - 1); falhou = true; avisarStatus(); throw erro; }
+    );
+  }
+  function aoMudarStatus(fn) {
+    ouvintesStatus.add(fn);
+    fn(status());
+    return () => ouvintesStatus.delete(fn);
+  }
+  addEventListener("online", avisarStatus);
+  addEventListener("offline", avisarStatus);
+
   /* o que a nuvem tem de cada meta, para só enviar o que mudou */
   let enviado = new Map();
 
@@ -134,6 +168,8 @@ window.Nuvem = (() => {
 
   async function sair() {
     enviado = new Map();
+    pendentes = 0;
+    falhou = false;
     if (!sdk) return;
     await sdk.fa.signOut(sdk.auth);
   }
@@ -184,7 +220,7 @@ window.Nuvem = (() => {
     if (limpo.name && s.auth.currentUser) {
       s.fa.updateProfile(s.auth.currentUser, { displayName: limpo.name }).catch(() => {});
     }
-    return s.ff.setDoc(refPerfil(s, uid), limpo, { merge: true });
+    return acompanhar(s.ff.setDoc(refPerfil(s, uid), limpo, { merge: true }));
   }
 
   /* ── metas ─────────────────────────────────────────────── */
@@ -224,13 +260,16 @@ window.Nuvem = (() => {
 
     if (!mudancas) return;
     enviado = agora;
-    return lote.commit();
+    return acompanhar(lote.commit());
   }
 
   /* Acompanha as mudanças vindas de outros aparelhos. Ignora o eco
      das próprias gravações (hasPendingWrites) — elas já estão na tela. */
   async function ouvir(uid, { aoMudarMetas, aoMudarPerfil }) {
     const s = await carregar();
+    /* gravações que ficaram na fila de uma sessão anterior (app
+       fechado sem internet) também contam como pendentes */
+    acompanhar(s.ff.waitForPendingWrites(s.db)).catch(() => {});
     const pararMetas = s.ff.onSnapshot(refMetas(s, uid), (snap) => {
       if (snap.metadata.hasPendingWrites) return;
       const metas = [];
@@ -294,5 +333,6 @@ window.Nuvem = (() => {
     salvarMetas,
     ouvir,
     mensagem,
+    aoMudarStatus,
   };
 })();

@@ -1160,6 +1160,56 @@ kbd {
 
 .top-actions { display: flex; align-items: center; gap: 9px; margin-left: auto; }
 
+/* ── estado da sincronização ── */
+.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-brd);
+  border-radius: 999px;
+  background: var(--glass-soft);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 200ms var(--ease), color 200ms var(--ease), padding 320ms var(--ease);
+}
+.sync i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--series-1);
+  transition: background 200ms var(--ease);
+}
+.sync span {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  transition: max-width 320ms var(--ease), opacity 200ms var(--ease);
+}
+/* depois de alguns segundos em "salvo", sobra só o ponto */
+.sync.is-quieto { padding: 0 12px; }
+.sync.is-quieto span { max-width: 0; opacity: 0; }
+.sync.is-quieto { gap: 0; }
+.sync[data-estado="salvando"] i { background: var(--series-2); animation: sync-pulso 1s var(--ease) infinite; }
+.sync[data-estado="fila"],
+.sync[data-estado="offline"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.sync[data-estado="fila"] i,
+.sync[data-estado="offline"] i { background: var(--warn); }
+.sync[data-estado="erro"] { color: #f07a7a; border-color: color-mix(in srgb, var(--crit) 50%, transparent); }
+.sync[data-estado="erro"] i { background: var(--crit); }
+@keyframes sync-pulso { 50% { opacity: 0.3; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .sync[data-estado="salvando"] i { animation: none; } }
+/* celular estreito: só o ponto colorido; tocar nele explica o estado */
+@media (max-width: 440px) {
+  .sync { gap: 0; padding: 0 12px; }
+  .sync span { max-width: 0; opacity: 0; transition: none; }
+}
+
 .avatar-wrap { position: relative; }
 .avatar {
   width: 40px; height: 40px;

@@ -27,6 +27,8 @@ const els = {
   authEmail: $("#authEmail"),
   authPassword: $("#authPassword"),
   googleBtn: $("#googleBtn"),
+  syncStatus: $("#syncStatus"),
+  syncTexto: $("#syncTexto"),
   fotoNota: $("#fotoNota"),
   backupTexto: $("#backupTexto"),
   togglePass: $("#togglePass"),
@@ -498,6 +500,7 @@ function renderAuth() {
 }
 
 function renderChrome() {
+  els.syncStatus.classList.toggle("is-hidden", !Nuvem.ativa || !state.user?.uid);
   const showAccount = state.screen === "account";
   const showGoals = state.screen === "goals";
   const setup = (!state.goal || state.editing) && !showAccount && !showGoals;
@@ -2943,6 +2946,31 @@ function ligarNuvem() {
     /* sem internet na primeira carga: o app segue com a cópia local */
   });
 }
+
+/* ── estado da sincronização ─────────────────────────────── */
+const SYNC = {
+  salvo: { texto: "Salvo", detalhe: "Tudo salvo na sua conta." },
+  salvando: { texto: "Salvando…", detalhe: "Enviando suas mudanças para a nuvem." },
+  fila: { texto: "Sem internet", detalhe: "Sem internet. Suas mudanças estão guardadas aqui e sobem sozinhas quando a conexão voltar." },
+  offline: { texto: "Sem internet", detalhe: "Sem internet. Pode continuar usando: o que você mudar sobe quando a conexão voltar." },
+  erro: { texto: "Erro ao salvar", detalhe: "A última mudança não chegou à nuvem. Ela será enviada de novo na próxima alteração; se continuar, saia e entre de novo." },
+};
+let syncQuieto;
+
+function pintarSync(estado) {
+  const info = SYNC[estado] || SYNC.salvo;
+  els.syncStatus.dataset.estado = estado;
+  els.syncTexto.textContent = info.texto;
+  els.syncStatus.title = info.detalhe;
+  els.syncStatus.setAttribute("aria-label", info.detalhe);
+  /* "Salvo" aparece por um instante e encolhe para só o ponto verde;
+     os outros estados ficam por extenso enquanto durarem */
+  clearTimeout(syncQuieto);
+  els.syncStatus.classList.remove("is-quieto");
+  if (estado === "salvo") syncQuieto = setTimeout(() => els.syncStatus.classList.add("is-quieto"), 2500);
+}
+els.syncStatus.addEventListener("click", () => toast(SYNC[els.syncStatus.dataset.estado]?.detalhe || SYNC.salvo.detalhe));
+if (Nuvem.ativa) Nuvem.aoMudarStatus(pintarSync);
 
 /* ── inicialização ───────────────────────────────────────── */
 ligarNuvem();

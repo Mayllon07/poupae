@@ -169,7 +169,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v42</span>
+          <span class="app-version">v43</span>
         </p>
       </section>
     </main>
@@ -244,6 +244,11 @@
             </button>
             <button id="newGoalBtn" class="btn btn-ghost is-hidden" type="button">Nova meta</button>
             <button id="editGoalBtn" class="btn btn-ghost is-hidden" type="button">Editar</button>
+            <!-- estado da nuvem: só aparece com a nuvem ligada (nuvem.js) -->
+            <button id="syncStatus" class="sync is-hidden" type="button" data-estado="salvo">
+              <i aria-hidden="true"></i>
+              <span id="syncTexto" role="status">Salvo</span>
+            </button>
             <div class="avatar-wrap">
               <button id="avatarBtn" class="avatar" type="button" aria-label="Conta">
                 <img id="avatarFoto" class="avatar-foto is-hidden" alt="" />
@@ -604,7 +609,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v42</span>
+              <span class="app-version">Poupaê v43</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">
