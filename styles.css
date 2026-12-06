@@ -2923,3 +2923,19 @@ html[data-theme="light"] .pref input:not(:checked)::after { background: #ffffff;
 @media (prefers-reduced-motion: reduce) {
   .apoio::before, .apoio-coracao, .apoio.is-chamando { animation: none; }
 }
+
+/* ── v58: cartões fixos sem vidro desfocado ──────────────────
+   Com o fundo liso (preto ou claro), desfocar o que está atrás de um
+   cartão parado não muda nada na tela — mas no Chrome/Edge do Windows,
+   com algumas placas de vídeo, o backdrop-filter desenha um retângulo
+   translúcido do tamanho do cartão + sombra quando algo perto se mexe
+   (passar o mouse nos indicadores). O desfoque fica só onde o conteúdo
+   rola por baixo: barra do topo, dock, menus e diálogos. */
+.screen .glass,
+.screen .glass-soft,
+.setup-card,
+.rail,
+.rail .glass-soft {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
