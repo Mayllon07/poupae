@@ -246,6 +246,10 @@ const els = {
   apoioPassoValor: $("#apoioPassoValor"),
   apoioRecebedor: $("#apoioRecebedor"),
   apoioFechar: $("#apoioFechar"),
+  apoioConvite: $("#apoioConvite"),
+  apoioAgoraNao: $("#apoioAgoraNao"),
+  menuApoio: $("#menuApoio"),
+  railApoio: $("#railApoio"),
 
   scroller: $("#scroller"),
   toast: $("#toast"),
@@ -1037,13 +1041,49 @@ const CONFIG = window.POUPAE_CONFIG || {};
 const pixDoApoio = (valor) => pixCopiaECola({ ...(CONFIG.pix || {}), valor, mensagem: "Apoio ao Poupae" });
 const linkSeguro = (url) => (/^https:\/\//i.test(String(url || "").trim()) ? String(url).trim() : "");
 
+/* O convite no Início só aparece para quem já está usando de verdade
+   (3 depósitos feitos) e some por um tempo depois de "Agora não" ou de
+   copiar o Pix — lembrar é bom, insistir afasta. */
+const APOIO_MIN_DEPOSITOS = 3;
+const APOIO_ADIA_DIAS = 30;
+const APOIO_DEPOIS_DE_APOIAR_DIAS = 90;
+
+function adiarApoio(dias) {
+  const ate = new Date();
+  ate.setDate(ate.getDate() + dias);
+  prefs.apoioAdiadoAte = ate.toISOString().slice(0, 10);
+  salvarPrefs();
+}
+
+function conviteApoioVisivel() {
+  if (!pixDoApoio()) return false;
+  if (prefs.apoioAdiadoAte && prefs.apoioAdiadoAte > todayISO()) return false;
+  const pagos = state.goals.reduce((n, g) => n + g.deposits.filter((d) => d.paid).length, 0);
+  return pagos >= APOIO_MIN_DEPOSITOS;
+}
+
 function renderApoio() {
   const temPix = Boolean(pixDoApoio());
   const mensal = linkSeguro(CONFIG.apoioLink);
-  els.apoioCard.classList.toggle("is-hidden", !temPix && !mensal);
+  const tem = temPix || Boolean(mensal);
+  els.apoioCard.classList.toggle("is-hidden", !tem);
   els.apoioValores.classList.toggle("is-hidden", !temPix);
   els.apoioMensal.classList.toggle("is-hidden", !mensal);
   if (mensal) els.apoioMensal.href = mensal;
+  els.menuApoio.classList.toggle("is-hidden", !tem);
+  els.railApoio.classList.toggle("is-hidden", !tem);
+  els.apoioConvite.classList.toggle("is-hidden", !conviteApoioVisivel());
+}
+
+/* atalhos (menu, barra lateral, convite) levam ao cartão em Conta */
+function irParaApoio() {
+  els.avatarMenu.classList.remove("is-open");
+  showScreen("account");
+  requestAnimationFrame(() => {
+    els.apoioCard.classList.remove("is-chamando");
+    void els.apoioCard.offsetWidth;
+    els.apoioCard.classList.add("is-chamando");
+  });
 }
 
 /* A biblioteca do QR Code só é baixada quando alguém abre o Pix */
@@ -1104,6 +1144,7 @@ async function copiarPix() {
     els.apoioCodigo.select();
     try { ok = document.execCommand("copy"); } catch { ok = false; }
   }
+  if (ok) { adiarApoio(APOIO_DEPOIS_DE_APOIAR_DIAS); renderApoio(); }
   toast(ok ? "Código copiado. Agora é só colar no app do banco." : "Não deu para copiar sozinho: segure o código e copie.");
 }
 
@@ -3112,7 +3153,7 @@ function cmdActions() {
     { label: "Personalizar meta (capa e lugar)", hint: "Ação", run: () => abrirCapa() },
     { label: "Corrigir meta pela inflação", hint: "Ação", run: () => { showScreen("plan"); els.inflaCard.scrollIntoView({ behavior: "smooth", block: "center" }); } },
     { label: "Instalar aplicativo", hint: "Ação", run: promptInstall },
-    ...(pixDoApoio() ? [{ label: "Apoiar o Poupaê com Pix", hint: "Ação", run: () => { showScreen("account"); abrirApoio(0); } }] : []),
+    ...(pixDoApoio() ? [{ label: "Apoiar o Poupaê com Pix", hint: "Ação", run: irParaApoio }] : []),
     { label: "Política de privacidade", hint: "Ação", run: () => window.open("privacidade.html", "_blank", "noopener") },
     { label: "Sair da conta", hint: "Ação", run: logout },
   ];
@@ -3271,6 +3312,11 @@ els.apoioValores.addEventListener("click", (e) => {
   if (b) abrirApoio(Number(b.dataset.apoio));
 });
 els.apoioCopiar.addEventListener("click", copiarPix);
+els.apoioAgoraNao.addEventListener("click", () => {
+  adiarApoio(APOIO_ADIA_DIAS);
+  renderApoio();
+  toast("Tudo bem! O apoio fica sempre em Conta, quando quiser.");
+});
 els.apoioFechar.addEventListener("click", fecharApoio);
 els.apoioDlg.addEventListener("click", (e) => { if (e.target === els.apoioDlg) fecharApoio(); });
 els.apoioCodigo.addEventListener("focus", () => els.apoioCodigo.select());
@@ -3342,6 +3388,7 @@ document.addEventListener("click", (event) => {
     if (state.goal?.id !== editar.dataset.editGoal) openGoal(editar.dataset.editGoal);
     return startEditGoal();
   }
+  if (event.target.closest("[data-apoiar]")) return irParaApoio();
   const capa = event.target.closest("[data-capa]");
   if (capa) return abrirCapa(capa.dataset.capa);
   const desafio = event.target.closest("[data-desafio]");

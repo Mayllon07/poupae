@@ -182,7 +182,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v56</span>
+          <span class="app-version">v57</span>
         </p>
       </section>
     </main>
@@ -232,6 +232,11 @@
           <div class="meter"><i id="railBar"></i></div>
           <small id="railHint">Crie sua primeira meta</small>
         </div>
+
+        <button id="railApoio" class="rail-apoio is-hidden" data-apoiar type="button">
+          <span class="apoio-coracao" aria-hidden="true">💚</span>
+          <span><b>Apoie o Poupaê</b><small>Pix de qualquer valor</small></span>
+        </button>
       </aside>
 
       <!-- conteúdo -->
@@ -275,6 +280,7 @@
               <div id="avatarMenu" class="menu glass">
                 <p id="menuName">—</p>
                 <small id="menuEmail">—</small>
+                <button id="menuApoio" class="menu-apoio is-hidden" data-apoiar type="button"><span aria-hidden="true">💚</span> Apoiar o Poupaê</button>
                 <button data-screen="account" type="button">Minha conta</button>
                 <button id="logoutBtn" class="danger" type="button">Sair</button>
               </div>
@@ -519,6 +525,18 @@
                 <p class="muted" id="insightText">Acompanhe a consistência e ajuste a rota quando precisar.</p>
               </article>
             </div>
+
+            <article id="apoioConvite" class="apoio-convite glass is-hidden">
+              <span class="apoio-coracao" aria-hidden="true">💚</span>
+              <div class="apoio-convite-texto">
+                <h3>Gostando do Poupaê?</h3>
+                <p>Ele é gratuito e sem anúncios. Um Pix de qualquer valor ajuda a manter assim.</p>
+              </div>
+              <div class="apoio-convite-acoes">
+                <button class="btn btn-primary" data-apoiar type="button"><span>Apoiar com Pix</span></button>
+                <button id="apoioAgoraNao" class="btn btn-ghost" type="button">Agora não</button>
+              </div>
+            </article>
           </section>
 
           <!-- METAS -->
@@ -742,8 +760,26 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v56</span>
+              <span class="app-version">Poupaê v57</span>
             </div>
+            <article id="apoioCard" class="apoio glass is-hidden">
+              <div class="apoio-topo">
+                <span class="apoio-coracao" aria-hidden="true">💚</span>
+                <div>
+                  <p class="apoio-selo">Grátis e sem anúncios</p>
+                  <h3>Apoie o Poupaê</h3>
+                  <p class="apoio-texto">Se o app te ajuda a guardar dinheiro, um Pix de qualquer valor ajuda a mantê-lo gratuito, sem anúncios e sem vender seus dados.</p>
+                </div>
+              </div>
+              <div id="apoioValores" class="apoio-valores">
+                <button type="button" data-apoio="5">R$ 5</button>
+                <button type="button" data-apoio="10" class="is-destaque">R$ 10</button>
+                <button type="button" data-apoio="20">R$ 20</button>
+                <button type="button" data-apoio="0">Outro valor</button>
+              </div>
+              <a id="apoioMensal" class="btn btn-ghost is-hidden" href="#" target="_blank" rel="noopener">Apoiar todo mês</a>
+            </article>
+
             <form id="accountForm" class="account glass">
               <div class="foto-linha">
                 <span class="foto-previa">
@@ -815,22 +851,6 @@
               </div>
               <p id="notifStatus" class="muted backup-note"></p>
               <button id="notifBtn" class="btn btn-ghost" type="button">Ativar lembretes de depósito</button>
-            </article>
-            <article id="apoioCard" class="apoio glass is-hidden">
-              <div class="apoio-topo">
-                <span class="apoio-emoji" aria-hidden="true">💚</span>
-                <div>
-                  <h3>Apoie o Poupaê</h3>
-                  <p class="muted">O app é gratuito, sem anúncios e não vende seus dados. Se ele te ajuda a guardar dinheiro, um Pix de qualquer valor ajuda a mantê-lo assim.</p>
-                </div>
-              </div>
-              <div id="apoioValores" class="apoio-valores">
-                <button type="button" data-apoio="5">R$ 5</button>
-                <button type="button" data-apoio="10">R$ 10</button>
-                <button type="button" data-apoio="20">R$ 20</button>
-                <button type="button" data-apoio="0">Outro valor</button>
-              </div>
-              <a id="apoioMensal" class="btn btn-ghost is-hidden" href="#" target="_blank" rel="noopener">Apoiar todo mês</a>
             </article>
 
             <p class="legal-links">
