@@ -2765,17 +2765,50 @@ async function handleAuthNuvem() {
   }
 }
 
-async function entrarComGoogle() {
+/* No celular a janela do Google vira outra aba. Se a pessoa volta sem
+   concluir (ou a aba some sem avisar), a resposta pode nunca chegar e o
+   botão ficaria travado — "não acontece nada" ao tocar de novo. Então,
+   ao voltar para o app sem resposta, o botão é liberado. */
+let tentativaGoogle = 0;
+function entrarComGoogle() {
   if (autenticando) return;
+  const minha = ++tentativaGoogle;
   travarAuth(true);
-  try {
-    const user = await Nuvem.entrarGoogle(els.remember.checked);
-    await aposEntrarNuvem(user, {});
-  } catch (erro) {
-    toast(Nuvem.mensagem(erro));
-  } finally {
-    travarAuth(false);
-  }
+  // chamado ainda dentro do toque: nada de await antes de abrir a janela
+  const login = Nuvem.entrarGoogle(els.remember.checked);
+
+  let espera;
+  const aoVoltar = () => {
+    if (document.visibilityState !== "visible") return;
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      if (minha === tentativaGoogle && autenticando) travarAuth(false);
+    }, 4000);
+  };
+  document.addEventListener("visibilitychange", aoVoltar);
+  addEventListener("focus", aoVoltar);
+  const limpar = () => {
+    clearTimeout(espera);
+    document.removeEventListener("visibilitychange", aoVoltar);
+    removeEventListener("focus", aoVoltar);
+  };
+
+  return login
+    .then(async (user) => {
+      limpar();
+      /* resposta atrasada, com o botão já liberado: quem abre o app é o
+         observador de login (Nuvem.iniciar), que não está mais em pausa */
+      if (!autenticando) return;
+      await aposEntrarNuvem(user, {});
+    })
+    .catch((erro) => {
+      limpar();
+      // uma tentativa antiga cancelada por uma nova não deve dar aviso
+      if (minha === tentativaGoogle) toast(Nuvem.mensagem(erro));
+    })
+    .finally(() => {
+      if (minha === tentativaGoogle) travarAuth(false);
+    });
 }
 
 /* Depois do login: busca perfil e metas na nuvem antes de abrir o

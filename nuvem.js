@@ -155,12 +155,21 @@ window.Nuvem = (() => {
     return user;
   }
 
-  async function entrarGoogle(lembrar) {
-    const s = await carregar();
-    await persistencia(s, lembrar);
-    const provedor = new s.fa.GoogleAuthProvider();
-    provedor.setCustomParameters({ prompt: "select_account" });
-    return (await s.fa.signInWithPopup(s.auth, provedor)).user;
+  /* A janela do Google precisa abrir no MESMO toque: navegadores de
+     celular bloqueiam janelas abertas depois de uma espera, e o botão
+     "não fazia nada". Por isso nenhuma espera antes do signInWithPopup
+     (o SDK já foi carregado na abertura do app) e o "manter conectado"
+     só é aplicado depois do login — o Firebase move a sessão. */
+  function entrarGoogle(lembrar) {
+    const abrir = (s) => {
+      const provedor = new s.fa.GoogleAuthProvider();
+      provedor.setCustomParameters({ prompt: "select_account" });
+      return s.fa.signInWithPopup(s.auth, provedor).then(async ({ user }) => {
+        if (!lembrar) await persistencia(s, false).catch(() => {});
+        return user;
+      });
+    };
+    return sdk ? abrir(sdk) : carregar().then(abrir);
   }
 
   async function redefinirSenha(email) {
@@ -304,7 +313,9 @@ window.Nuvem = (() => {
     "auth/network-request-failed": "Sem conexão. Verifique a internet e tente de novo.",
     "auth/popup-closed-by-user": "Login com o Google cancelado.",
     "auth/cancelled-popup-request": "Login com o Google cancelado.",
-    "auth/popup-blocked": "O navegador bloqueou a janela do Google. Permita pop-ups e tente de novo.",
+    "auth/popup-blocked": "A janela do Google foi bloqueada. Toque de novo em Entrar com Google; se continuar, permita pop-ups ou entre com e-mail e senha.",
+    "auth/web-storage-unsupported": "Seu navegador está bloqueando o login do Google (cookies desligados ou aba anônima). Entre com e-mail e senha.",
+    "auth/operation-not-supported-in-this-environment": "Este navegador não abre o login do Google. Entre com e-mail e senha ou use o Chrome.",
     "auth/unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase.",
     "auth/operation-not-allowed": "Esse jeito de entrar não está ativado no Firebase.",
     "auth/requires-recent-login": "Por segurança, saia e entre de novo antes de fazer isso.",
