@@ -13,11 +13,11 @@ window.POUPAE_CONFIG = {
   pix: {
     /* chave Pix: aleatória (recomendada), e-mail, CPF/CNPJ só com
        números, ou telefone no formato +5511999998888 */
-    chave: "",
+    chave: "81496a84-d120-47e5-b149-f1e3c0891634",
     /* nome e cidade do recebedor, como o banco mostra para quem paga
        (até 25 e 15 letras; acentos são removidos automaticamente) */
-    nome: "",
-    cidade: "",
+    nome: "Mayllon Araujo Silva",
+    cidade: "Conceição do", // como o Inter grava no código dele
   },
 
   /* opcional: link de apoio mensal (Apoia.se, Catarse, Ko-fi...) */

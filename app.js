@@ -1069,10 +1069,8 @@ function abrirApoio(valor = 0) {
     : "Você escolhe o valor no app do banco. Muito obrigado!";
   els.apoioPassoValor.textContent = v ? `confira o valor de ${currency.format(v)}` : "digite o valor que quiser";
   els.apoioCodigo.value = codigo;
-  const { nome, cidade } = CONFIG.pix || {};
-  els.apoioRecebedor.textContent = nome
-    ? `O banco vai mostrar como recebedor: ${textoPix(nome, 25)}${cidade ? ` · ${textoPix(cidade, 15)}` : ""}`
-    : "";
+  const nome = CONFIG.pix?.nome;
+  els.apoioRecebedor.textContent = nome ? `O banco vai mostrar como recebedor: ${textoPix(nome, 25)}` : "";
   els.apoioQr.innerHTML = "";
   els.apoioQr.classList.add("is-carregando");
   els.apoioDlg.classList.remove("is-hidden");
