@@ -91,10 +91,12 @@ const fmtDate = (v) => (v ? dateLong.format(new Date(`${String(v).slice(0, 10)}T
 
 const freqLabel = (f) => ({ daily: "diária", weekly: "semanal", monthly: "mensal" }[f] || "semanal");
 const freqPlural = (f) => ({ daily: "diários", weekly: "semanais", monthly: "mensais" }[f] || "semanais");
-const stratLabel = (s) => ({ fixed: "valor fixo", progressive: "progressiva", flexible: "flexível" }[s] || "valor fixo");
+const ESTRATEGIAS = ["fixed", "progressive", "flexible", "envelopes"];
+const stratLabel = (s) => ({ fixed: "valor fixo", progressive: "progressiva", flexible: "flexível", envelopes: "envelopes sorteados" }[s] || "valor fixo");
 const stratText = (s) =>
   s === "progressive" ? "Os depósitos começam menores e crescem aos poucos."
   : s === "flexible" ? "Os valores variam de leve para dar respiro ao orçamento."
+  : s === "envelopes" ? "Cada depósito é um envelope sorteado: uns leves, outros pesados."
   : "Todos os depósitos seguem o mesmo valor.";
 
 /* ── calendário do plano ─────────────────────────────────── */
@@ -119,10 +121,19 @@ function countPeriods(startISO, deadlineISO, freq) {
 
 /* Distribui o total entre os períodos. O resto do arredondamento vai
    para o último, senão a soma não fecha com o valor pedido. */
-function buildAmounts(total, periods, strategy) {
+function buildAmounts(total, periods, strategy, sorteio = Math.random) {
   if (periods <= 1) return [money(total)];
   let w = Array.from({ length: periods }, () => 1);
   if (strategy === "progressive") w = w.map((_, i) => i + 1);
+  /* envelopes: os mesmos pesos da progressiva (1, 2, 3…), embaralhados.
+     Com 100 depósitos e R$ 5.050 dá exatamente R$ 1 a R$ 100. */
+  if (strategy === "envelopes") {
+    w = w.map((_, i) => i + 1);
+    for (let i = w.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(sorteio() * (i + 1));
+      [w[i], w[j]] = [w[j], w[i]];
+    }
+  }
   if (strategy === "flexible") w = w.map((_, i) => 0.72 + (i / (periods - 1)) * 0.56);
   const sum = w.reduce((a, b) => a + b, 0);
   const out = w.map((x) => money((total * x) / sum));
@@ -411,10 +422,297 @@ function sanitizeGoal(g) {
     currentAmount: Math.max(money(-pago), inicial),
     deadline: String(g.deadline || todayISO()).slice(0, 10),
     frequency: ["daily", "weekly", "monthly"].includes(g.frequency) ? g.frequency : "weekly",
-    strategy: ["fixed", "progressive", "flexible"].includes(g.strategy) ? g.strategy : "fixed",
+    strategy: ESTRATEGIAS.includes(g.strategy) ? g.strategy : "fixed",
     monthlyCapacity: Math.max(0, money(g.monthlyCapacity) || 0),
     reason: REASONS[g.reason] ? g.reason : "reserva",
+    capa: sanitizeCapa(g.capa),
+    guardadoEm: limparLocal(g.guardadoEm),
+    desafio: DESAFIOS[g.desafio] ? g.desafio : "",
+    inflacao: sanitizeInflacao(g.inflacao),
     history: Array.isArray(g.history) ? g.history : [],
     deposits,
   };
+}
+
+/* ── personalização da meta ──────────────────────────────── */
+/* Capa: emoji, cor e (opcional) foto reduzida. Tudo viaja dentro da
+   meta, então a foto precisa ser pequena — o documento inteiro da
+   meta na nuvem tem limite de 1 MB. */
+const CAPA_CORES = ["#34d399", "#60a5fa", "#a78bfa", "#f472b6", "#fb923c", "#facc15", "#2dd4bf", "#f87171"];
+const CAPA_EMOJIS = ["🎯", "🛟", "✈️", "🏖️", "🏠", "🚗", "🏍️", "📱", "💻", "🎮", "🎓", "💍", "👶", "🐶", "🩺", "💳", "📈", "🎁", "🎸", "✨"];
+const EMOJI_DO_MOTIVO = { reserva: "🛟", viagem: "✈️", compra: "🎁", divida: "💳", investimento: "📈", sonho: "✨" };
+const FOTO_CAPA_MAX = 160000; // caracteres do data URI, ~120 KB
+
+function sanitizeCapa(c) {
+  const emoji = typeof c?.emoji === "string" ? Array.from(c.emoji.trim()).slice(0, 4).join("") : "";
+  const cor = typeof c?.cor === "string" && /^#[0-9a-f]{6}$/i.test(c.cor) ? c.cor.toLowerCase() : "";
+  const foto = typeof c?.foto === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(c.foto) && c.foto.length <= FOTO_CAPA_MAX ? c.foto : "";
+  return { emoji, cor, foto };
+}
+
+const capaPadrao = (reason) => ({ emoji: EMOJI_DO_MOTIVO[reason] || "🎯", cor: "", foto: "" });
+
+/* "Onde o dinheiro está": texto livre e curto, sem quebras de linha */
+const LOCAIS_SUGERIDOS = [
+  "Caixinha Nubank", "Cofrinho Inter", "Porquinho PicPay", "Poupança",
+  "CDB com liquidez diária", "Tesouro Selic", "Conta corrente", "Dinheiro em casa",
+];
+const limparLocal = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "");
+
+/* Soma o guardado de cada meta pelo lugar onde ele está. Metas sem
+   lugar ficam num grupo próprio, para a conta sempre fechar. */
+function ondeEsta(goals) {
+  const mapa = new Map();
+  let total = 0;
+  for (const g of goals || []) {
+    const valor = Math.max(0, statsOf(g).saved);
+    const lugar = limparLocal(g.guardadoEm) || "";
+    const chave = lugar.toLocaleLowerCase("pt-BR");
+    const item = mapa.get(chave) || { lugar: lugar || "Sem lugar definido", definido: Boolean(lugar), total: 0, metas: 0 };
+    item.total = money(item.total + valor);
+    item.metas += 1;
+    mapa.set(chave, item);
+    total = money(total + valor);
+  }
+  return [...mapa.values()]
+    .map((i) => ({ ...i, percent: total ? (i.total / total) * 100 : 0 }))
+    .sort((a, b) => (a.definido === b.definido ? b.total - a.total : a.definido ? -1 : 1));
+}
+
+/* ── desafios prontos ────────────────────────────────────── */
+const DESAFIOS = {
+  semanas52: {
+    nome: "Desafio 52 semanas", curto: "52 semanas", emoji: "📅",
+    texto: "R$ 1 na 1ª semana, R$ 2 na 2ª… até R$ 52 na última.",
+  },
+  envelopes: {
+    nome: "Desafio dos 100 envelopes", curto: "Envelopes", emoji: "✉️",
+    texto: "100 envelopes de R$ 1 a R$ 100, um sorteado por dia.",
+  },
+  semgastar: {
+    nome: "30 dias sem gastar", curto: "Dia sem gastar", emoji: "🧘",
+    texto: "Cada dia sem gasto à toa vira R$ 20 guardados.",
+  },
+};
+
+/* Dados do formulário para um desafio. As datas partem do mesmo
+   "hoje" do createPlan, para o número de depósitos bater exato. */
+function dadosDesafio(chave, inicioISO = todayISO()) {
+  const inicio = new Date(`${inicioISO}T12:00:00`);
+  const fim = (freq, n) => toISO(addPeriod(inicio, freq, n - 1));
+  const base = { currentAmount: 0, monthlyCapacity: 0, desafio: chave };
+  if (chave === "semanas52") {
+    return { ...base, name: "Desafio 52 semanas", targetAmount: 1378, deadline: fim("weekly", 52), frequency: "weekly", strategy: "progressive", reason: "reserva", capa: { emoji: "📅", cor: "#60a5fa", foto: "" } };
+  }
+  if (chave === "envelopes") {
+    return { ...base, name: "Desafio dos 100 envelopes", targetAmount: 5050, deadline: fim("daily", 100), frequency: "daily", strategy: "envelopes", reason: "sonho", capa: { emoji: "✉️", cor: "#f472b6", foto: "" } };
+  }
+  if (chave === "semgastar") {
+    return { ...base, name: "30 dias sem gastar", targetAmount: 600, deadline: fim("daily", 30), frequency: "daily", strategy: "fixed", reason: "reserva", capa: { emoji: "🧘", cor: "#2dd4bf", foto: "" } };
+  }
+  return null;
+}
+
+/* ── inflação ────────────────────────────────────────────── */
+/* Suposição, não previsão: perto do IPCA dos últimos anos. A pessoa
+   pode trocar a taxa no card do plano. */
+const INFLACAO_PADRAO = 4.5;
+
+function sanitizeInflacao(i) {
+  const base = money(i?.base);
+  const taxa = Number(i?.taxa);
+  if (!base || base <= 0 || !(taxa > 0 && taxa <= 50)) return null;
+  return { base, taxa, em: String(i?.em || todayISO()).slice(0, 10) };
+}
+
+function projetarInflacao(valor, deadlineISO, taxaAnual = INFLACAO_PADRAO, hoje = new Date()) {
+  const dias = Math.max(0, (new Date(`${String(deadlineISO).slice(0, 10)}T12:00:00`) - hoje) / 86400000);
+  const anos = dias / 365.25;
+  const futuro = money(valor * Math.pow(1 + Math.max(0, taxaAnual) / 100, anos));
+  return { dias: Math.round(dias), anos, futuro, diferenca: money(futuro - valor) };
+}
+
+/* "dez/2027" */
+const fmtMesAno = (iso) => {
+  const d = new Date(`${String(iso).slice(0, 10)}T12:00:00`);
+  const mes = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(d).replace(".", "");
+  return `${mes}/${d.getFullYear()}`;
+};
+
+/* "R$ 19,2 mil" — o jeito que se fala, não o que se digita */
+const fmtCurto = (v) => (Math.abs(v) >= 1000 ? `R$ ${compact.format(v)}` : currency.format(v));
+
+/* Muda a meta e ajusta os depósitos pendentes na mesma proporção; os
+   concluídos são história e ficam como estão. Proporção, e não um plano
+   novo, para manter o formato: no 52 semanas o próximo continua sendo o
+   maior que o anterior, os envelopes continuam sorteados, e desfazer
+   devolve os valores de antes. Devolve quantos mudaram. */
+function redistribuirPendentes(goal, novaMeta) {
+  goal.targetAmount = money(novaMeta);
+  const restante = statsOf(goal).remaining;
+  const pendentes = goal.deposits.filter((d) => !d.paid);
+  if (!pendentes.length) return 0;
+  const soma = pendentes.reduce((t, d) => t + d.amount, 0);
+  if (soma > 0) {
+    const fator = restante / soma;
+    pendentes.forEach((d) => { d.amount = money(d.amount * fator); });
+    const sobra = money(restante - pendentes.reduce((t, d) => t + d.amount, 0));
+    pendentes.at(-1).amount = money(pendentes.at(-1).amount + sobra);
+  } else {
+    const valores = buildAmounts(restante, pendentes.length, goal.strategy);
+    pendentes.forEach((d, i) => { d.amount = valores[i]; });
+  }
+  return pendentes.length;
+}
+
+/* ── mensagens com personalidade ─────────────────────────── */
+const FALAS = {
+  pago: [
+    "Mais um! Seu eu do futuro mandou um abraço.",
+    "Depósito feito. O cofrinho até sorriu.",
+    "Plim! {valor} que não vão sumir no delivery.",
+    "Você está ficando perigosamente bom nisso.",
+    "Anotado. Se disciplina rendesse juros, você já estava rico.",
+    "Feito! A preguiça tentou, mas perdeu de novo.",
+    "{valor} guardados. Pode se gabar um pouquinho.",
+  ],
+  pagoAtrasado: [
+    "Atrasou, mas veio. Na próxima chega no horário, combinado?",
+    "Pago! Chegou meio esbaforido, mas chegou.",
+    "Antes tarde do que nunca — e antes cedo do que tarde, hein.",
+  ],
+  pagoSemGastar: [
+    "Mais um dia sem gastar à toa. O shopping sentiu sua falta.",
+    "Dia vencido! A vitrine chorou, o cofrinho comemorou.",
+    "Zero gasto à toa hoje. Isso merece um troféu (de graça).",
+  ],
+  concluida: [
+    "META BATIDA! Comemora — com moderação, a gente acabou de juntar isso.",
+    "Conseguiu! Isso não é sorte, é teimosia bem usada.",
+    "Missão cumprida. Pode contar pra todo mundo.",
+  ],
+  criada: [
+    "Plano pronto. Agora é com você (e um pouquinho comigo).",
+    "Rota traçada. Primeira parada: o próximo depósito.",
+    "Meta criada! A parte difícil é começar — e você já começou.",
+  ],
+  desfeito: [
+    "Voltou para pendente. Sem julgamentos. Quase nenhum.",
+    "Desfeito. Vou fingir que não vi.",
+  ],
+  inicio: [
+    "O primeiro depósito é o mais difícil. Depois vicia — no bom sentido.",
+    "Toda boa reserva começou com um primeiro depósito sem graça.",
+    "Rota pronta, tanque cheio. Só falta dar a partida.",
+  ],
+  atrasado: [
+    "Tem depósito te esperando faz uns dias. Ele não morde.",
+    "O plano sentiu sua falta. Bora tirar o atraso?",
+    "Uns depósitos ficaram pra trás. Nada que um bom dia não resolva.",
+  ],
+  emDia: [
+    "Tudo em dia. Seu eu do futuro está de olho — e aprovando.",
+    "Ritmo bonito. Continua assim que a meta chega.",
+    "No prazo e sem drama. É assim que se faz.",
+    "Constância > motivação. E você está tendo as duas.",
+  ],
+  reta: [
+    "Reta final! Daqui já dá pra ver a meta chegando.",
+    "Falta pouco. Não vai amarelar agora, né?",
+    "Mais de três quartos do caminho. Respira e termina.",
+  ],
+  fim: [
+    "Missão cumprida. Que tal a próxima meta?",
+    "Meta concluída. Você é oficialmente uma pessoa que termina o que começa.",
+  ],
+};
+
+/* Texto neutro equivalente, para quem desligar a personalidade */
+const FALAS_NEUTRAS = {
+  pago: "Depósito concluído.", pagoAtrasado: "Depósito concluído.", pagoSemGastar: "Depósito concluído.",
+  concluida: "Meta conquistada!", criada: "Plano criado.", desfeito: "Depósito voltou para pendente.",
+};
+
+/* Sorteio estável: mesma semente, mesma frase. Serve para a frase do
+   início não trocar a cada render — só muda de um dia para o outro. */
+function hashTexto(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function falaDe(tipo, vars = {}, semente = null) {
+  const lista = FALAS[tipo] || [""];
+  const i = semente === null ? Math.floor(Math.random() * lista.length) : hashTexto(semente) % lista.length;
+  return lista[i].replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));
+}
+
+/* Em que momento a meta está, para escolher o tom da frase */
+function momentoDe(goal, hoje = new Date()) {
+  const st = statsOf(goal);
+  if (st.percent >= 100 || !st.next) return "fim";
+  const hojeISO = toISO(new Date(hoje.getTime() - hoje.getTimezoneOffset() * 60000));
+  if (goal.deposits.some((d) => !d.paid && String(d.date) < hojeISO)) return "atrasado";
+  if (!st.paid.length) return "inicio";
+  if (st.percent >= 75) return "reta";
+  return "emDia";
+}
+
+/* ── conquistas, experiência e níveis ────────────────────── */
+function conquistasDe(goal) {
+  const st = statsOf(goal);
+  const streak = streakOf(goal);
+  return AWARDS.map((a) => ({
+    ...a,
+    ok: Boolean(goal) && (a.type === "percent" ? st.percent >= a.target
+      : a.type === "streak" ? streak.best >= a.target
+      : st.paid.length >= a.target),
+  }));
+}
+
+const XP = { deposito: 10, noPrazo: 5, conquista: 20, concluida: 80 };
+
+const NIVEIS = [
+  { nome: "Semente", xp: 0 },
+  { nome: "Broto", xp: 50 },
+  { nome: "Cofrinho", xp: 150 },
+  { nome: "Poupador", xp: 300 },
+  { nome: "Estrategista", xp: 500 },
+  { nome: "Guardião da grana", xp: 800 },
+  { nome: "Mestre do cofre", xp: 1200 },
+  { nome: "Lenda do Poupaê", xp: 1800 },
+];
+const XP_DEPOIS_DO_TOPO = 800; // depois da Lenda, um nível a cada 800 XP
+
+/* XP é derivado das metas, nunca guardado: assim não dessincroniza
+   entre aparelhos nem dá para "ganhar" XP desfazendo e refazendo. */
+function xpDe(goals) {
+  let depositos = 0, noPrazo = 0, conquistas = 0, concluidas = 0;
+  for (const g of goals || []) {
+    const pagos = g.deposits.filter((d) => d.paid);
+    depositos += pagos.length;
+    noPrazo += pagos.filter(paidOnTime).length;
+    conquistas += conquistasDe(g).filter((c) => c.ok).length;
+    if (statsOf(g).percent >= 100) concluidas += 1;
+  }
+  const xp = depositos * XP.deposito + noPrazo * XP.noPrazo + conquistas * XP.conquista + concluidas * XP.concluida;
+  return { xp, depositos, noPrazo, conquistas, concluidas, ...nivelDe(xp) };
+}
+
+function nivelDe(xp) {
+  const topo = NIVEIS.at(-1);
+  let i = NIVEIS.length - 1;
+  while (i > 0 && xp < NIVEIS[i].xp) i -= 1;
+  let nivel = i + 1;
+  let piso = NIVEIS[i].xp;
+  let teto = NIVEIS[i + 1]?.xp;
+  let nome = NIVEIS[i].nome;
+  if (teto === undefined) {
+    const extra = Math.floor((xp - topo.xp) / XP_DEPOIS_DO_TOPO);
+    nivel += extra;
+    piso = topo.xp + extra * XP_DEPOIS_DO_TOPO;
+    teto = piso + XP_DEPOIS_DO_TOPO;
+  }
+  const proximo = NIVEIS[nivel] ? NIVEIS[nivel].nome : nome;
+  return { nivel, nome, piso, teto, proximo, falta: teto - xp, pct: ((xp - piso) / (teto - piso)) * 100 };
 }

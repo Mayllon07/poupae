@@ -343,6 +343,104 @@
         checa("mensal", freqPlural("monthly"), "mensais");
         checa("diária", freqPlural("daily"), "diários");
 
+        /* ── v50: desafios, capa, local, inflação, falas, níveis ── */
+        grupo("desafios prontos");
+        (() => {
+          const ini = "2026-01-05";
+          const d52 = dadosDesafio("semanas52", ini);
+          checa("52 semanas gera 52 depósitos", countPeriods(ini, d52.deadline, d52.frequency), 52);
+          const v52 = buildAmounts(d52.targetAmount, 52, d52.strategy);
+          checa("52 semanas: R$ 1, 2, 3… até 52", [v52[0], v52[1], v52[2], v52[51]], [1, 2, 3, 52]);
+          const env = dadosDesafio("envelopes", ini);
+          checa("100 envelopes gera 100 depósitos", countPeriods(ini, env.deadline, env.frequency), 100);
+          const venv = buildAmounts(env.targetAmount, 100, "envelopes");
+          checa("envelopes são exatamente R$ 1 a R$ 100", [...venv].sort((a, b) => a - b), Array.from({ length: 100 }, (_, i) => i + 1));
+          checaQue("envelopes saem embaralhados", venv.some((x, i) => x !== i + 1));
+          let n = 0;
+          const fixo = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+          checaQue("envelopes somam o total com centavos", perto(buildAmounts(1234.56, 17, "envelopes", fixo).reduce((a, b) => a + b, 0), 1234.56));
+          const sg = dadosDesafio("semgastar", ini);
+          checa("30 dias sem gastar: 30 depósitos de R$ 20", [countPeriods(ini, sg.deadline, "daily"), buildAmounts(sg.targetAmount, 30, sg.strategy)[0]], [30, 20]);
+          checa("desafio desconhecido devolve null", dadosDesafio("xyz"), null);
+          checa("rótulo da estratégia envelopes", stratLabel("envelopes"), "envelopes sorteados");
+        })();
+
+        grupo("capa e lugar do dinheiro — sanitização");
+        (() => {
+          const base = { targetAmount: 1000, deposits: [] };
+          const g = sanitizeGoal({ ...base, capa: { emoji: "✈️", cor: "#60A5FA", foto: "javascript:alert(1)" }, guardadoEm: "  Caixinha\n  Nubank  ", desafio: "semanas52", strategy: "envelopes" });
+          checa("emoji e cor passam, foto inválida cai", g.capa, { emoji: "✈️", cor: "#60a5fa", foto: "" });
+          checa("lugar sem quebras nem sobras", g.guardadoEm, "Caixinha Nubank");
+          checa("desafio e estratégia novos sobrevivem", [g.desafio, g.strategy], ["semanas52", "envelopes"]);
+          const velha = sanitizeGoal(base);
+          checa("meta antiga ganha campos vazios", [velha.capa, velha.guardadoEm, velha.desafio, velha.inflacao], [{ emoji: "", cor: "", foto: "" }, "", "", null]);
+          checa("cor fora do formato é descartada", sanitizeCapa({ cor: "red" }).cor, "");
+          checa("foto grande demais é descartada", sanitizeCapa({ foto: "data:image/jpeg;base64," + "A".repeat(FOTO_CAPA_MAX) }).foto, "");
+          checa("lugar é cortado em 40 caracteres", limparLocal("x".repeat(60)).length, 40);
+          checa("inflação inválida vira null", sanitizeInflacao({ base: 100, taxa: 0 }), null);
+        })();
+
+        grupo("ondeEsta — onde o dinheiro está");
+        (() => {
+          const m = (saved, lugar) => ({ targetAmount: 10000, currentAmount: saved, deadline: "2030-01-01", deposits: [], guardadoEm: lugar });
+          const r = ondeEsta([m(300, "Caixinha Nubank"), m(600, "Tesouro Selic"), m(200, "caixinha nubank"), m(100, "")]);
+          checa("agrupa sem diferenciar maiúsculas", r.map((x) => [x.lugar, x.total, x.metas]), [["Tesouro Selic", 600, 1], ["Caixinha Nubank", 500, 2], ["Sem lugar definido", 100, 1]]);
+          checaQue("percentuais fecham 100%", perto(r.reduce((s, x) => s + x.percent, 0), 100));
+          checa("sem metas, lista vazia", ondeEsta([]), []);
+        })();
+
+        grupo("inflação — projeção e correção");
+        (() => {
+          const hoje = new Date("2026-12-06T12:00:00");
+          const p = projetarInflacao(18000, "2027-12-06", 4.5, hoje);
+          checaQue("um ano a 4,5% dá R$ 18.810", perto(p.futuro, 18810, 1), `obtido ${p.futuro}`);
+          checa("prazo vencido não projeta", projetarInflacao(1000, "2020-01-01", 4.5, hoje).futuro, 1000);
+          checa("mês/ano curto", fmtMesAno("2027-12-31"), "dez/2027");
+          checa("valor curto em mil", fmtCurto(19200).replace(/\s/g, " "), "R$ 19,2 mil");
+          const g = { targetAmount: 1000, currentAmount: 0, strategy: "fixed", deadline: "2030-01-01", deposits: [
+            { amount: 250, paid: true, paidAmount: 250 }, { amount: 250, paid: false }, { amount: 250, paid: false }, { amount: 250, paid: false } ] };
+          checa("corrigir espalha nos pendentes", redistribuirPendentes(g, 1150), 3);
+          checa("pendentes cobrem a nova meta", g.deposits.map((d) => d.amount), [250, 300, 300, 300]);
+          const p52 = { targetAmount: 1378, currentAmount: 0, strategy: "progressive", deadline: "2030-01-01",
+            deposits: Array.from({ length: 52 }, (_, i) => ({ amount: i + 1, paid: i < 4, paidAmount: i < 4 ? i + 1 : 0 })) };
+          redistribuirPendentes(p52, 1450);
+          checaQue("corrigir mantém o formato crescente", p52.deposits.every((d, i) => i === 0 || d.amount >= p52.deposits[i - 1].amount));
+          checaQue("pendentes fecham a meta corrigida", perto(statsOf(p52).saved + p52.deposits.filter((d) => !d.paid).reduce((t, d) => t + d.amount, 0), 1450));
+          redistribuirPendentes(p52, 1378);
+          checa("desfazer devolve R$ 5, 6, 7…", p52.deposits.slice(4, 7).map((d) => d.amount), [5, 6, 7]);
+        })();
+
+        grupo("mensagens com personalidade");
+        (() => {
+          checa("mesma semente, mesma frase", falaDe("emDia", {}, "a-2026-12-06"), falaDe("emDia", {}, "a-2026-12-06"));
+          checaQue("troca o {valor}", falaDe("pago", { valor: "R$ 9" }, "x").includes("{valor}") === false);
+          checaQue("toda lista tem frase", Object.values(FALAS).every((l) => l.length > 0 && l.every((f) => f.length > 5)));
+          const hoje = new Date("2026-06-10T12:00:00");
+          const dep = (date, paid) => ({ date, amount: 100, paid, paidAmount: paid ? 100 : 0, paidAt: paid ? `${date}T10:00:00` : "" });
+          const g = (deps) => ({ targetAmount: 400, currentAmount: 0, deadline: "2026-12-01", deposits: deps });
+          checa("nada pago ainda: início", momentoDe(g([dep("2026-06-20", false), dep("2026-07-20", false)]), hoje), "inicio");
+          checa("pendente vencido: atrasado", momentoDe(g([dep("2026-06-01", false), dep("2026-07-20", false)]), hoje), "atrasado");
+          checa("pago e no prazo: em dia", momentoDe(g([dep("2026-06-01", true), dep("2026-07-20", false), dep("2026-08-20", false), dep("2026-09-20", false)]), hoje), "emDia");
+          checa("75% ou mais: reta final", momentoDe(g([dep("2026-05-01", true), dep("2026-05-20", true), dep("2026-06-01", true), dep("2026-09-20", false)]), hoje), "reta");
+          checa("tudo pago: fim", momentoDe(g([dep("2026-05-01", true), dep("2026-05-20", true), dep("2026-06-01", true), dep("2026-06-02", true)]), hoje), "fim");
+        })();
+
+        grupo("níveis e experiência");
+        (() => {
+          checa("começa no nível 1", [nivelDe(0).nivel, nivelDe(0).nome], [1, "Semente"]);
+          checa("50 XP sobe para Broto", [nivelDe(50).nivel, nivelDe(50).nome], [2, "Broto"]);
+          checa("49 XP ainda é Semente", nivelDe(49).nivel, 1);
+          checa("falta e próximo nível", [nivelDe(160).falta, nivelDe(160).proximo], [140, "Poupador"]);
+          checa("depois da Lenda segue subindo", [nivelDe(1800).nivel, nivelDe(2600).nivel, nivelDe(2600).nome], [8, 9, "Lenda do Poupaê"]);
+          const dep = (paid, onTime) => ({ date: "2026-06-10", amount: 100, paid, paidAmount: paid ? 100 : 0, paidAt: paid ? (onTime ? "2026-06-09T10:00:00" : "2026-06-15T10:00:00") : "" });
+          const g = { targetAmount: 200, currentAmount: 0, deadline: "2026-12-01", deposits: [dep(true, true), dep(true, false)] };
+          const r = xpDe([g]);
+          // 2 depósitos (20) + 1 no prazo (5) + conquistas "Primeiro passo", 25%, 50%, 75%, 100% (100) + concluída (80)
+          checa("XP soma depósitos, prazo, conquistas e conclusão", [r.depositos, r.noPrazo, r.conquistas, r.concluidas, r.xp], [2, 1, 5, 1, 205]);
+          checa("sem metas, zero XP", xpDe([]).xp, 0);
+          checa("conquistas sem meta ficam bloqueadas", conquistasDe(null).filter((c) => c.ok).length, 0);
+        })();
+
         desenhar();
       }
 

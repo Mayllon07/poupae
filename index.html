@@ -169,7 +169,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v49</span>
+          <span class="app-version">v50</span>
         </p>
       </section>
     </main>
@@ -238,12 +238,17 @@
           </button>
 
           <div class="top-actions">
-            <button id="installBtn" class="btn btn-ghost is-hidden" type="button">
+            <button id="installBtn" class="btn btn-ghost is-hidden" type="button" aria-label="Instalar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4" /><path d="M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2" /></svg>
-              Instalar
+              <span class="install-txt">Instalar</span>
             </button>
             <button id="newGoalBtn" class="btn btn-ghost is-hidden" type="button">Nova meta</button>
             <button id="editGoalBtn" class="btn btn-ghost is-hidden" type="button">Editar</button>
+            <!-- esconder valores: preferência deste aparelho, como o olho dos bancos -->
+            <button id="olhoBtn" class="olho" type="button" aria-pressed="false" aria-label="Esconder valores" title="Esconder valores">
+              <svg class="olho-aberto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+              <svg class="olho-fechado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5C18 5.5 21.5 12 21.5 12a17 17 0 0 1-2.9 3.7M6.5 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.3" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><path d="m3 3 18 18" /></svg>
+            </button>
             <!-- estado da nuvem: só aparece com a nuvem ligada (nuvem.js) -->
             <button id="syncStatus" class="sync is-hidden" type="button" data-estado="salvo">
               <i aria-hidden="true"></i>
@@ -285,6 +290,12 @@
 
             <form id="goalForm" class="form" novalidate>
               <div class="panel is-active" data-panel="1">
+                <!-- desafios prontos: preenchem o assistente inteiro de uma vez -->
+                <div id="desafios" class="desafios">
+                  <p class="desafios-titulo">Comece por um desafio pronto</p>
+                  <div id="desafiosLista" class="desafios-lista"></div>
+                  <p class="desafios-ou"><span>ou monte do seu jeito</span></p>
+                </div>
                 <label class="field">
                   <input id="goalName" type="text" placeholder=" " required />
                   <span>Nome da meta</span>
@@ -318,6 +329,10 @@
                   <span id="reasonLab" class="picker-lab">Motivo</span>
                   <div id="reasonPanel" class="picker-panel" role="listbox" aria-labelledby="reasonLab" hidden></div>
                 </div>
+                <label class="field">
+                  <input id="goalLugar" type="text" list="lugaresSugeridos" maxlength="40" autocomplete="off" placeholder=" " />
+                  <span>Onde vai guardar? (opcional)</span>
+                </label>
               </div>
 
               <div class="panel" data-panel="2">
@@ -361,6 +376,10 @@
                     <input type="radio" name="strategy" value="flexible" />
                     <b>Flexível</b><small>Variação suave para dar respiro.</small>
                   </label>
+                  <label class="choice">
+                    <input type="radio" name="strategy" value="envelopes" />
+                    <b>Envelopes</b><small>Valores sorteados: cada depósito é uma surpresa.</small>
+                  </label>
                 </fieldset>
                 <label class="field">
                   <input id="monthlyCapacity" type="text" inputmode="decimal" autocomplete="off" data-money placeholder=" " />
@@ -392,7 +411,13 @@
             <article class="hero glass reveal">
               <div class="hero-copy">
                 <p class="eyebrow" id="greeting">Plano ativo</p>
-                <h1 class="display-sm" id="goalTitle">Minha meta</h1>
+                <div class="hero-titulo">
+                  <button id="capaBtn" class="capa-selo" type="button" aria-label="Personalizar a capa da meta" title="Personalizar">
+                    <img id="capaSeloFoto" class="is-hidden" alt="" />
+                    <span id="capaSeloEmoji" aria-hidden="true">🎯</span>
+                  </button>
+                  <h1 class="display-sm" id="goalTitle">Minha meta</h1>
+                </div>
                 <p class="muted" id="goalSubtitle">Sua rota financeira está pronta.</p>
                 <div class="hero-chips" id="heroChips"></div>
               </div>
@@ -504,6 +529,17 @@
               <div id="compareList" class="compare-list"></div>
             </article>
 
+            <article id="ondeCard" class="onde glass pad is-hidden">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Onde o dinheiro está</p>
+                  <h3>Seu guardado, por lugar</h3>
+                </div>
+                <span class="pill" id="ondePill">—</span>
+              </div>
+              <div id="ondeLista" class="onde-lista"></div>
+            </article>
+
             <div id="goalsList" class="goals"></div>
           </section>
 
@@ -543,6 +579,26 @@
             </article>
 
             <section class="plan-grid" id="planDetails"></section>
+
+            <!-- inflação: projeta o alvo até o prazo e oferece corrigir -->
+            <article id="inflaCard" class="infla glass pad">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Inflação</p>
+                  <h3>Quanto sua meta vai custar</h3>
+                </div>
+                <span class="pill" id="inflaPill">IPCA</span>
+              </div>
+              <p id="inflaFrase" class="infla-frase"></p>
+              <div class="infla-linha">
+                <label id="inflaTaxaCampo" class="field field-inline infla-taxa">
+                  <input id="inflaTaxa" type="text" inputmode="decimal" autocomplete="off" maxlength="5" placeholder=" " />
+                  <span>Inflação ao ano (%)</span>
+                </label>
+                <button id="inflaBtn" class="btn btn-primary" type="button"><span>Corrigir meta</span></button>
+              </div>
+              <p id="inflaNota" class="muted infla-nota"></p>
+            </article>
 
             <!-- simulador: só lê a meta, nunca muda o plano -->
             <article class="sim glass pad">
@@ -648,6 +704,21 @@
                 <button id="shareBtn" class="btn btn-primary" type="button"><span>Compartilhar progresso</span></button>
               </div>
             </div>
+            <article id="nivelCard" class="nivel glass pad">
+              <div class="nivel-selo" aria-hidden="true"><small>nível</small><b id="nivelNum">1</b></div>
+              <div class="nivel-info">
+                <p class="eyebrow">Experiência</p>
+                <h3 id="nivelNome">Semente</h3>
+                <div class="meter nivel-meter"><i id="nivelBar"></i></div>
+                <p id="nivelTexto" class="muted">0 XP</p>
+              </div>
+              <ul class="nivel-regras">
+                <li><b>+10</b> por depósito</li>
+                <li><b>+5</b> se for no prazo</li>
+                <li><b>+20</b> por conquista</li>
+                <li><b>+80</b> por meta concluída</li>
+              </ul>
+            </article>
             <div id="awardsList" class="awards"></div>
           </section>
 
@@ -658,7 +729,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v49</span>
+              <span class="app-version">Poupaê v50</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">
@@ -697,6 +768,18 @@
                 <button id="deleteAccountBtn" class="btn btn-danger" type="button">Excluir conta</button>
               </div>
             </form>
+
+            <article class="prefs glass">
+              <h3>Preferências deste aparelho</h3>
+              <label class="pref">
+                <span><b>Esconder valores</b><small>Mostra "R$ •••" no lugar dos valores. Também pelo olho no topo.</small></span>
+                <input id="prefDiscreto" type="checkbox" role="switch" />
+              </label>
+              <label class="pref">
+                <span><b>Mensagens com personalidade</b><small>Comentários bem-humorados em vez de avisos neutros.</small></span>
+                <input id="prefFalas" type="checkbox" role="switch" />
+              </label>
+            </article>
 
             <article class="backup glass">
               <div>
@@ -800,6 +883,34 @@
         </div>
       </div>
     </div>
+
+    <div id="capaDlg" class="cmd is-hidden" role="dialog" aria-modal="true" aria-labelledby="capaTitulo">
+      <div class="cmd-box glass install-help capa-box">
+        <h2 id="capaTitulo">Capa da meta</h2>
+        <div class="capa-previa">
+          <span id="capaPrevia" class="capa-selo capa-selo-g"><img id="capaPreviaFoto" class="is-hidden" alt="" /><span id="capaPreviaEmoji">🎯</span></span>
+          <b id="capaPreviaNome">Minha meta</b>
+        </div>
+        <p class="capa-rotulo">Emoji</p>
+        <div id="capaEmojis" class="capa-emojis" role="radiogroup" aria-label="Emoji"></div>
+        <p class="capa-rotulo">Cor</p>
+        <div id="capaCores" class="capa-cores" role="radiogroup" aria-label="Cor"></div>
+        <div class="capa-foto-acoes">
+          <input id="capaFotoInput" class="is-hidden" type="file" accept="image/*" />
+          <button id="capaFotoBtn" class="btn btn-ghost" type="button">Usar uma foto</button>
+          <button id="capaFotoRemover" class="btn btn-ghost is-hidden" type="button">Tirar a foto</button>
+        </div>
+        <label class="field">
+          <input id="capaLugar" type="text" list="lugaresSugeridos" maxlength="40" autocomplete="off" placeholder=" " />
+          <span>Onde o dinheiro está guardado</span>
+        </label>
+        <div class="dialog-actions">
+          <button id="capaCancel" class="btn btn-ghost" type="button">Cancelar</button>
+          <button id="capaSave" class="btn btn-primary" type="button"><span>Salvar</span></button>
+        </div>
+      </div>
+    </div>
+    <datalist id="lugaresSugeridos"></datalist>
 
     <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
     <div id="toast" class="toast" role="status" aria-live="polite">

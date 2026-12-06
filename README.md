@@ -13,13 +13,21 @@ No ar em <https://mayllon07.github.io/poupae/>
 ## Telas
 
 - **Início** — anel de progresso, indicadores, rota com os marcos e a ação
-  recomendada do momento
-- **Metas** — todas as metas criadas, com progresso de cada uma
-- **Plano** — gráfico do planejado contra o realizado, detalhes, recálculo e o
+  recomendada do momento. Cada meta tem uma capa (emoji, cor ou foto) e pode
+  dizer onde o dinheiro está guardado
+- **Metas** — todas as metas criadas, com progresso de cada uma, e o resumo
+  "Onde o dinheiro está" (o guardado somado por lugar)
+- **Plano** — gráfico do planejado contra o realizado, detalhes, recálculo, a
+  projeção da inflação até o prazo (com opção de corrigir a meta) e o
   simulador "E se...?" (depositar a mais ou pausar, sem mexer no plano)
 - **Depósitos** — agenda completa, com busca e filtros
-- **Conquistas** — marcos liberados ao longo da jornada
-- **Conta** — dados de acesso
+- **Conquistas** — nível e experiência (XP) e os marcos liberados na jornada
+- **Conta** — dados de acesso e preferências do aparelho
+
+Na criação da meta há desafios prontos: 52 semanas, 100 envelopes (valores
+sorteados) e 30 dias sem gastar. O olho no topo esconde todos os valores
+("R$ •••"), e as mensagens do app têm personalidade — dá para desligar em
+Conta.
 
 Atalho de teclado: `Ctrl + K` abre a paleta de comandos.
 

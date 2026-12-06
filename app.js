@@ -195,6 +195,45 @@ const els = {
   saldoCancel: $("#saldoCancel"),
   saldoSave: $("#saldoSave"),
 
+  /* v50: privacidade, capa, desafios, inflação, níveis */
+  olhoBtn: $("#olhoBtn"),
+  desafios: $("#desafios"),
+  desafiosLista: $("#desafiosLista"),
+  goalLugar: $("#goalLugar"),
+  capaBtn: $("#capaBtn"),
+  capaSeloFoto: $("#capaSeloFoto"),
+  capaSeloEmoji: $("#capaSeloEmoji"),
+  ondeCard: $("#ondeCard"),
+  ondePill: $("#ondePill"),
+  ondeLista: $("#ondeLista"),
+  inflaCard: $("#inflaCard"),
+  inflaPill: $("#inflaPill"),
+  inflaFrase: $("#inflaFrase"),
+  inflaTaxaCampo: $("#inflaTaxaCampo"),
+  inflaTaxa: $("#inflaTaxa"),
+  inflaBtn: $("#inflaBtn"),
+  inflaNota: $("#inflaNota"),
+  nivelNum: $("#nivelNum"),
+  nivelNome: $("#nivelNome"),
+  nivelBar: $("#nivelBar"),
+  nivelTexto: $("#nivelTexto"),
+  prefDiscreto: $("#prefDiscreto"),
+  prefFalas: $("#prefFalas"),
+  capaDlg: $("#capaDlg"),
+  capaPrevia: $("#capaPrevia"),
+  capaPreviaFoto: $("#capaPreviaFoto"),
+  capaPreviaEmoji: $("#capaPreviaEmoji"),
+  capaPreviaNome: $("#capaPreviaNome"),
+  capaEmojis: $("#capaEmojis"),
+  capaCores: $("#capaCores"),
+  capaFotoInput: $("#capaFotoInput"),
+  capaFotoBtn: $("#capaFotoBtn"),
+  capaFotoRemover: $("#capaFotoRemover"),
+  capaLugar: $("#capaLugar"),
+  capaCancel: $("#capaCancel"),
+  capaSave: $("#capaSave"),
+  lugaresSugeridos: $("#lugaresSugeridos"),
+
   scroller: $("#scroller"),
   toast: $("#toast"),
   toastText: $("#toastText"),
@@ -286,7 +325,42 @@ const state = {
   editing: false,
   step: 1,
   sim: { modo: "extra", extra: 0, meses: 0 },
+  desafioForm: null, // desafio escolhido no assistente
+  capaForm: null, // capa que o assistente vai gravar (desafio ou meta em edição)
 };
+
+/* ── preferências deste aparelho ─────────────────────────────
+   Esconder valores é coisa do aparelho (como o olho do app do banco),
+   não da conta: em casa você quer ver, no ônibus não. Por isso fica no
+   localStorage e não vai para a nuvem. */
+const PREFS_KEY = "poupae:prefs:v1";
+const PREFS_PADRAO = { discreto: false, falas: true, inflaTaxa: INFLACAO_PADRAO };
+const prefs = (() => {
+  try {
+    return { ...PREFS_PADRAO, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+  } catch {
+    return { ...PREFS_PADRAO };
+  }
+})();
+function salvarPrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* sem espaço: vale só nesta sessão */ }
+}
+
+const OCULTO = "R$ •••";
+const discreto = () => Boolean(prefs.discreto);
+/* todo valor exibido passa por aqui; o que é gravado (histórico) não */
+const brl = (v) => (discreto() ? OCULTO : currency.format(v));
+const curto = (v) => (discreto() ? OCULTO : fmtCurto(v));
+/* textos prontos (histórico, saúde do plano) chegam com valores dentro */
+const semValores = (t) => (discreto() ? String(t).replace(/-?R\$\s?-?[\d.]+(,\d+)?(\s?(mil|mi|bi)\b)?/g, OCULTO) : t);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fala = (tipo, vars = {}, semente = null) => (prefs.falas ? falaDe(tipo, vars, semente) : FALAS_NEUTRAS[tipo] || "");
+
+/* capa com o padrão do motivo para metas antigas, sem emoji */
+function capaDe(goal) {
+  const c = goal?.capa || {};
+  return { emoji: c.emoji || EMOJI_DO_MOTIVO[goal?.reason] || "🎯", cor: c.cor || "", foto: c.foto || "" };
+}
 
 /* ── máscara de dinheiro (campos [data-money]) ───────────────
    Formata enquanto digita: "10000" vira "10.000", "1628,5" vira
@@ -329,7 +403,7 @@ function maskMoney(event) {
 $$("input[data-money]").forEach((el) => el.addEventListener("input", maskMoney));
 
 /* ── motor de animação ───────────────────────────────────── */
-function countTo(el, value, fmt = (v) => currency.format(v)) {
+function countTo(el, value, fmt = (v) => brl(v)) {
   const from = Number(el.dataset.v || 0);
   el.dataset.v = String(value);
   // aba oculta congela o rAF: escreve o valor final direto
@@ -472,6 +546,9 @@ function render() {
   renderAccount();
   renderGoals();
   renderCompare();
+  renderOnde();
+  renderNivel();
+  pintarOlho();
   if (!state.goal) return;
   renderDashboard();
   renderRoute();
@@ -525,6 +602,8 @@ function renderChrome() {
   els.setupEyebrow.textContent = state.editing ? "Editar meta" : "Nova meta";
   els.setupTitle.textContent = state.editing ? "Ajuste sua rota" : "Vamos desenhar sua rota";
   els.exampleBtn.classList.toggle("is-hidden", state.editing);
+  els.desafios.classList.toggle("is-hidden", state.editing);
+  if (setup && !state.editing) renderDesafios();
   els.cancelEditBtn.classList.toggle("is-hidden", !state.editing);
 
   const name = state.user?.name || "";
@@ -562,6 +641,33 @@ function moveGlider() {
   }
 }
 
+const ICONE_LUGAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+
+/* selo (emoji ou foto) + cor da meta no herói */
+function pintarCapa(goal) {
+  const c = capaDe(goal);
+  els.capaSeloEmoji.textContent = c.emoji;
+  els.capaSeloEmoji.classList.toggle("is-hidden", Boolean(c.foto));
+  els.capaSeloFoto.classList.toggle("is-hidden", !c.foto);
+  if (c.foto) els.capaSeloFoto.src = c.foto;
+  else els.capaSeloFoto.removeAttribute("src");
+  const hero = els.capaBtn.closest(".hero");
+  hero.style.setProperty("--capa", c.cor || "var(--series-1)");
+  hero.classList.toggle("tem-cor", Boolean(c.cor));
+  hero.classList.toggle("tem-foto", Boolean(c.foto));
+  if (c.foto) hero.style.setProperty("--capa-foto", `url("${c.foto}")`);
+  else hero.style.removeProperty("--capa-foto");
+}
+
+/* miniatura da capa para listas (cards de meta) */
+function seloHtml(goal, classe = "") {
+  const c = capaDe(goal);
+  const cor = c.cor ? ` style="--capa:${c.cor}"` : "";
+  return c.foto
+    ? `<span class="capa-selo ${classe}"${cor}><img src="${c.foto}" alt="" /></span>`
+    : `<span class="capa-selo ${classe}"${cor}><span aria-hidden="true">${esc(c.emoji)}</span></span>`;
+}
+
 function renderDashboard() {
   const goal = state.goal;
   const st = statsOf(goal);
@@ -570,17 +676,29 @@ function renderDashboard() {
 
   els.greeting.textContent = `${part}, ${(state.user?.name || "").split(" ")[0]}`;
   els.goalTitle.textContent = goal.name;
-  els.goalSubtitle.textContent = `Plano ${stratLabel(goal.strategy)} com frequência ${freqLabel(goal.frequency)} para ${REASONS[goal.reason] || "sua meta"}.`;
+  /* a frase só muda de um dia para o outro, não a cada render */
+  els.goalSubtitle.textContent = prefs.falas
+    ? falaDe(momentoDe(goal), {}, `${goal.id}-${todayISO()}`)
+    : `Plano ${stratLabel(goal.strategy)} com frequência ${freqLabel(goal.frequency)} para ${REASONS[goal.reason] || "sua meta"}.`;
+  pintarCapa(goal);
 
   const streak = streakOf(goal);
   const chips = [
-    `Meta ${currency.format(goal.targetAmount)}`,
+    `Meta ${brl(goal.targetAmount)}`,
     `${goal.deposits.length} depósitos`,
     `Até ${fmtDate(goal.deadline)}`,
   ].map((t) => `<span class="pill">${t}</span>`);
+  if (goal.guardadoEm) {
+    chips.push(`<button class="pill pill-lugar" type="button" data-capa="${esc(goal.id)}" title="Onde o dinheiro está">${ICONE_LUGAR}${esc(goal.guardadoEm)}</button>`);
+  }
+  if (DESAFIOS[goal.desafio]) {
+    chips.unshift(`<span class="pill pill-desafio">${DESAFIOS[goal.desafio].emoji} ${DESAFIOS[goal.desafio].curto}</span>`);
+  }
   if (streak.current >= 2) {
     chips.unshift(`<span class="pill pill-streak">${streak.current} seguidos no prazo</span>`);
   }
+  const nv = xpDe(state.goals);
+  chips.unshift(`<button class="pill pill-nivel" type="button" data-screen="awards" title="${nv.xp} XP">Nv. ${nv.nivel} · ${nv.nome}</button>`);
   els.heroChips.innerHTML = chips.join("");
 
   const circ = 2 * Math.PI * 84;
@@ -599,7 +717,10 @@ function renderDashboard() {
 
   if (st.next) {
     els.actionTitle.textContent = `Depósito ${st.next.number} de ${goal.deposits.length}`;
-    els.actionText.textContent = `Guarde ${currency.format(st.next.amount)} até ${fmtDate(st.next.date)} para manter sua rota.`;
+    els.actionText.textContent =
+      goal.desafio === "semgastar" ? `Hoje foi um dia sem gasto à toa? Guarde ${brl(st.next.amount)} e marque aqui.`
+      : goal.strategy === "envelopes" ? `O envelope sorteado da vez é de ${brl(st.next.amount)}. Vence em ${fmtDate(st.next.date)}.`
+      : `Guarde ${brl(st.next.amount)} até ${fmtDate(st.next.date)} para manter sua rota.`;
     els.customAmount.placeholder = " ";
     els.payBtn.disabled = false;
     els.payBtn.querySelector("span").textContent = "Concluir";
@@ -614,7 +735,7 @@ function renderDashboard() {
   els.insightBadge.textContent = h.label;
   els.insightBadge.className = `insight-badge ${h.tone}`;
   els.insightTitle.textContent = h.title;
-  els.insightText.textContent = h.text;
+  els.insightText.textContent = semValores(h.text);
 }
 
 /* rota com marcos */
@@ -671,7 +792,7 @@ function renderRoute() {
       <g class="route-group">
         <circle class="${cls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"
           style="animation: cardIn 500ms var(--ease) ${p.i * 45}ms backwards">
-          <title>Depósito ${p.dep.number} — ${currency.format(p.dep.amount)} — ${done ? "concluído" : "pendente"}</title>
+          <title>Depósito ${p.dep.number} — ${brl(p.dep.amount)} — ${done ? "concluído" : "pendente"}</title>
         </circle>
         <text class="route-label" x="${p.x.toFixed(1)}" y="${(p.y + 26).toFixed(1)}">${label}</text>
         ${isNext ? `<circle class="route-pin" cx="${p.x.toFixed(1)}" cy="${(p.y - 20).toFixed(1)}" r="3.5"><animate attributeName="cy" values="${(p.y - 20).toFixed(1)};${(p.y - 26).toFixed(1)};${(p.y - 20).toFixed(1)}" dur="1.8s" repeatCount="indefinite"/></circle>` : ""}
@@ -708,10 +829,10 @@ function renderPlan() {
   const items = [
     { label: "Estratégia", value: capitalize(stratLabel(goal.strategy)), text: stratText(goal.strategy) },
     { label: "Frequência", value: capitalize(freqLabel(goal.frequency)), text: `${goal.deposits.length} depósitos programados.` },
-    { label: "Média mensal", value: currency.format(monthlyRequired(goal)), text: "Estimativa para manter o ritmo." },
-    { label: "Primeiro depósito", value: currency.format(first), text: "Valor sugerido para começar." },
-    { label: "Último depósito", value: currency.format(last), text: "Valor final previsto pelo plano." },
-    { label: "Restantes", value: String(pending), text: `${currency.format(st.remaining)} ainda faltam.` },
+    { label: "Média mensal", value: brl(monthlyRequired(goal)), text: "Estimativa para manter o ritmo." },
+    { label: "Primeiro depósito", value: brl(first), text: "Valor sugerido para começar." },
+    { label: "Último depósito", value: brl(last), text: "Valor final previsto pelo plano." },
+    { label: "Restantes", value: String(pending), text: `${brl(st.remaining)} ainda faltam.` },
   ];
 
   els.planDetails.innerHTML = items
@@ -726,6 +847,223 @@ function renderPlan() {
   renderAnalytics();
   renderHistory();
   renderSim();
+  renderInfla();
+}
+
+/* ── inflação ────────────────────────────────────────────────
+   Projeta o alvo até o prazo com uma taxa suposta (editável) e oferece
+   subir a meta. A correção guarda a base, para poder desfazer e para
+   não aplicar inflação em cima de inflação. */
+const fmtTaxa = (t) => `${String(Math.round(t * 100) / 100).replace(".", ",")}%`;
+
+function renderInfla() {
+  const goal = state.goal;
+  const st = statsOf(goal);
+  const card = els.inflaCard;
+  card.classList.toggle("is-hidden", !st.next);
+  if (!st.next) return;
+
+  const corrigida = goal.inflacao;
+  const btn = els.inflaBtn;
+  els.inflaTaxaCampo.classList.toggle("is-hidden", Boolean(corrigida));
+
+  if (corrigida) {
+    els.inflaPill.textContent = "Corrigida";
+    const longo = fmtCurto(corrigida.base) === fmtCurto(goal.targetAmount);
+    const v = (x) => (longo ? brl(x) : curto(x));
+    els.inflaFrase.innerHTML = `Meta corrigida pela inflação: de <b>${v(corrigida.base)}</b> para <b>${v(goal.targetAmount)}</b>.`;
+    els.inflaNota.textContent = `Correção de ${fmtTaxa(corrigida.taxa)} ao ano, feita em ${fmtDate(corrigida.em)}. Desfazer volta a meta para o valor original.`;
+    btn.className = "btn btn-ghost";
+    btn.querySelector("span").textContent = "Desfazer correção";
+    btn.classList.remove("is-hidden");
+    return;
+  }
+
+  const taxa = prefs.inflaTaxa;
+  if (document.activeElement !== els.inflaTaxa) els.inflaTaxa.value = String(taxa).replace(".", ",");
+  const p = projetarInflacao(goal.targetAmount, goal.deadline, taxa);
+  els.inflaPill.textContent = `${fmtTaxa(taxa)} a.a.`;
+  btn.className = "btn btn-primary";
+
+  if (p.dias < 60 || p.diferenca < 1) {
+    els.inflaFrase.innerHTML = `Seu prazo é curto: a inflação quase não mexe nos seus <b>${curto(goal.targetAmount)}</b>.`;
+    els.inflaNota.textContent = "Em metas de poucos meses, corrigir não compensa.";
+    btn.classList.add("is-hidden");
+    return;
+  }
+  const pendentes = goal.deposits.filter((d) => !d.paid).length;
+  /* "R$ 1,4 mil" e "R$ 1,4 mil" não mostram diferença nenhuma:
+     nesse caso os dois valores vão por extenso */
+  const [hojeTxt, depoisTxt] = fmtCurto(goal.targetAmount) === fmtCurto(p.futuro)
+    ? [brl(goal.targetAmount), brl(p.futuro)]
+    : [curto(goal.targetAmount), curto(p.futuro)];
+  els.inflaFrase.innerHTML = `Seus <b>${hojeTxt}</b> de hoje vão custar <b>${depoisTxt}</b> em ${fmtMesAno(goal.deadline)}.`;
+  els.inflaNota.textContent = `Supondo ${fmtTaxa(taxa)} ao ano, perto do IPCA dos últimos anos. Corrigir soma ${brl(p.diferenca)} à meta, espalhados nos ${pendentes} depósito${pendentes === 1 ? "" : "s"} que faltam.`;
+  btn.querySelector("span").textContent = `Corrigir para ${depoisTxt}`;
+  btn.classList.remove("is-hidden");
+}
+
+function acaoInfla() {
+  const goal = state.goal;
+  if (!goal) return;
+  if (goal.inflacao) {
+    const base = goal.inflacao.base;
+    const antes = goal.targetAmount;
+    goal.inflacao = null;
+    redistribuirPendentes(goal, base);
+    logHistory(goal, "recalculated", `Correção pela inflação desfeita: meta voltou de ${currency.format(antes)} para ${currency.format(base)}.`);
+    saveCurrentGoal();
+    render();
+    return toast("Correção desfeita. A meta voltou ao valor original.");
+  }
+  const taxa = prefs.inflaTaxa;
+  const p = projetarInflacao(goal.targetAmount, goal.deadline, taxa);
+  askConfirm({
+    title: "Corrigir a meta pela inflação?",
+    text: `A meta passa de ${brl(goal.targetAmount)} para ${brl(p.futuro)}, supondo ${fmtTaxa(taxa)} ao ano até ${fmtDate(goal.deadline)}.`,
+    note: "Os depósitos que faltam sobem para cobrir a diferença. Os já concluídos não mudam, e dá para desfazer depois.",
+    okLabel: "Corrigir meta",
+    onOk: () => {
+      const base = goal.targetAmount;
+      goal.inflacao = { base, taxa, em: todayISO() };
+      redistribuirPendentes(goal, p.futuro);
+      logHistory(goal, "recalculated", `Meta corrigida pela inflação (${fmtTaxa(taxa)} ao ano): de ${currency.format(base)} para ${currency.format(p.futuro)}.`);
+      saveCurrentGoal();
+      render();
+      toast(prefs.falas ? "Meta blindada contra a inflação. O dragão que lute." : "Meta corrigida pela inflação.");
+    },
+  });
+}
+
+/* ── onde o dinheiro está ──────────────────────────────────── */
+function renderOnde() {
+  const card = els.ondeCard;
+  if (!state.goals.length) { card.classList.add("is-hidden"); return; }
+  card.classList.remove("is-hidden");
+  const grupos = ondeEsta(state.goals);
+  const definidos = grupos.filter((g) => g.definido).length;
+  const total = grupos.reduce((s, g) => s + g.total, 0);
+  els.ondePill.textContent = definidos ? `${definidos} lugar${definidos === 1 ? "" : "es"} · ${brl(total)}` : "Nenhum lugar";
+
+  if (!definidos) {
+    els.ondeLista.innerHTML = `
+      <p class="muted onde-vazio">Diga onde fica o dinheiro de cada meta — caixinha, cofrinho, Tesouro — e veja tudo somado aqui.</p>
+      ${state.goal ? `<button class="btn btn-ghost" type="button" data-capa="${esc(state.goal.id)}">Definir para "${esc(state.goal.name)}"</button>` : ""}`;
+    return;
+  }
+  els.ondeLista.innerHTML = grupos.map((g) => `
+    <div class="onde-item ${g.definido ? "" : "is-vago"}">
+      <span class="onde-nome">${g.definido ? ICONE_LUGAR : ""}${esc(g.lugar)}<small>${g.metas} meta${g.metas === 1 ? "" : "s"}</small></span>
+      <b>${brl(g.total)}</b>
+      <div class="meter"><i style="width:${Math.max(g.total > 0 ? 3 : 0, g.percent).toFixed(1)}%"></i></div>
+    </div>`).join("");
+}
+
+/* ── esconder valores ──────────────────────────────────────── */
+function pintarOlho() {
+  const on = discreto();
+  els.olhoBtn.setAttribute("aria-pressed", String(on));
+  els.olhoBtn.setAttribute("aria-label", on ? "Mostrar valores" : "Esconder valores");
+  els.olhoBtn.title = on ? "Mostrar valores" : "Esconder valores";
+  document.body.classList.toggle("is-discreto", on);
+  els.prefDiscreto.checked = on;
+  els.prefFalas.checked = Boolean(prefs.falas);
+}
+
+function alternarDiscreto(valor = !discreto()) {
+  prefs.discreto = Boolean(valor);
+  salvarPrefs();
+  render();
+  toast(prefs.discreto ? "Valores escondidos neste aparelho." : "Valores à mostra.");
+}
+
+/* ── capa da meta (e onde o dinheiro está) ─────────────────── */
+const capaRascunho = { id: "", emoji: "", cor: "", foto: "" };
+
+function abrirCapa(id = state.goal?.id) {
+  const goal = state.goals.find((g) => g.id === id);
+  if (!goal) return toast("Crie uma meta antes de personalizar.");
+  Object.assign(capaRascunho, { id: goal.id, ...capaDe(goal) });
+  els.capaPreviaNome.textContent = goal.name;
+  els.capaLugar.value = goal.guardadoEm || "";
+  els.capaDlg.classList.remove("is-hidden");
+  pintarRascunho();
+}
+
+const fecharCapa = () => els.capaDlg.classList.add("is-hidden");
+
+function pintarRascunho() {
+  const r = capaRascunho;
+  els.capaPrevia.style.setProperty("--capa", r.cor || "var(--series-1)");
+  els.capaPreviaEmoji.textContent = r.emoji;
+  els.capaPreviaEmoji.classList.toggle("is-hidden", Boolean(r.foto));
+  els.capaPreviaFoto.classList.toggle("is-hidden", !r.foto);
+  if (r.foto) els.capaPreviaFoto.src = r.foto;
+  else els.capaPreviaFoto.removeAttribute("src");
+  els.capaEmojis.innerHTML = CAPA_EMOJIS.map((e) =>
+    `<button type="button" role="radio" aria-checked="${e === r.emoji}" class="${e === r.emoji ? "is-on" : ""}" data-emoji="${e}">${e}</button>`).join("");
+  els.capaCores.innerHTML = ["", ...CAPA_CORES].map((c) =>
+    `<button type="button" role="radio" aria-checked="${c === r.cor}" aria-label="${c ? `Cor ${c}` : "Cor padrão"}" class="${c === r.cor ? "is-on" : ""} ${c ? "" : "cor-padrao"}" data-cor="${c}" style="--c:${c || "var(--series-1)"}"></button>`).join("");
+  els.capaFotoRemover.classList.toggle("is-hidden", !r.foto);
+  els.capaFotoBtn.textContent = r.foto ? "Trocar a foto" : "Usar uma foto";
+}
+
+async function escolherFotoCapa(arquivo) {
+  if (!arquivo) return;
+  if (!arquivo.type.startsWith("image/")) return toast("Escolha um arquivo de imagem.");
+  try {
+    let foto = await reduzirFoto(arquivo, 240, 0.8);
+    if (foto.length > FOTO_CAPA_MAX) foto = await reduzirFoto(arquivo, 180, 0.7);
+    capaRascunho.foto = foto;
+    pintarRascunho();
+  } catch {
+    toast("Não consegui ler essa imagem. Tente outra.");
+  }
+}
+
+function salvarCapa() {
+  const goal = state.goals.find((g) => g.id === capaRascunho.id);
+  if (!goal) return fecharCapa();
+  goal.capa = sanitizeCapa(capaRascunho);
+  goal.guardadoEm = limparLocal(els.capaLugar.value);
+  saveGoals();
+  fecharCapa();
+  render();
+  toast(prefs.falas ? "Ficou com a sua cara." : "Capa salva.");
+}
+
+/* ── desafios prontos ──────────────────────────────────────── */
+function renderDesafios() {
+  els.desafiosLista.innerHTML = Object.entries(DESAFIOS).map(([chave, d]) => {
+    const dados = dadosDesafio(chave);
+    const qtd = countPeriods(todayISO(), dados.deadline, dados.frequency);
+    const prazo = dados.frequency === "weekly" ? `${qtd} semanas` : `${qtd} dias`;
+    return `
+      <button type="button" class="desafio ${state.desafioForm === chave ? "is-on" : ""}" data-desafio="${chave}">
+        <span class="desafio-emoji" aria-hidden="true">${d.emoji}</span>
+        <b>${d.curto}</b>
+        <small>${currency.format(dados.targetAmount).replace(",00", "")} em ${prazo}</small>
+      </button>`;
+  }).join("");
+}
+
+function usarDesafio(chave) {
+  const d = dadosDesafio(chave);
+  if (!d) return;
+  state.desafioForm = chave;
+  state.capaForm = d.capa;
+  els.goalName.value = d.name;
+  els.goalAmount.value = fmtMoneyBR(d.targetAmount);
+  els.currentAmount.value = "";
+  els.monthlyCapacity.value = "";
+  els.goalReason.value = d.reason;
+  els.deadline.value = d.deadline;
+  els.frequency.value = d.frequency;
+  const radio = $(`input[name="strategy"][value="${d.strategy}"]`);
+  if (radio) radio.checked = true;
+  renderDesafios();
+  renderPreview();
+  toast(`${DESAFIOS[chave].nome}: ${DESAFIOS[chave].texto}`);
 }
 
 /* ── simulador "E se...?" ────────────────────────────────── */
@@ -749,22 +1087,22 @@ function resultadoExtra(goal) {
     return `<p class="sim-vazio">Digite um valor ou escolha uma das opções acima.</p>`;
   }
   const r = simularExtra(goal, state.sim.extra);
-  const extraTxt = currency.format(state.sim.extra);
+  const extraTxt = brl(state.sim.extra);
   const porDep = goal.frequency === "monthly"
     ? ""
-    : ` (cerca de ${currency.format(r.porDeposito)} a mais em cada depósito ${freqLabel(goal.frequency)})`;
+    : ` (cerca de ${brl(r.porDeposito)} a mais em cada depósito ${freqLabel(goal.frequency)})`;
 
   let titulo;
   let nota;
   if (r.depositosAMenos > 0) {
     titulo = `Você chega lá <b>${fmtDuracao(r.diasAntes)} antes</b>.`;
-    nota = `Guardando ${extraTxt} a mais por mês${porDep}, o último depósito passa a ser o de ${fmtDate(r.novo.data)}, de ${currency.format(r.novo.ultimo)}.`;
+    nota = `Guardando ${extraTxt} a mais por mês${porDep}, o último depósito passa a ser o de ${fmtDate(r.novo.data)}, de ${brl(r.novo.ultimo)}.`;
   } else {
     titulo = "Ainda termina no mesmo depósito.";
-    nota = `Com ${extraTxt} a mais por mês${porDep}, o prazo não muda, mas o último depósito cai para ${currency.format(r.novo.ultimo)}.`;
+    nota = `Com ${extraTxt} a mais por mês${porDep}, o prazo não muda, mas o último depósito cai para ${brl(r.novo.ultimo)}.`;
   }
   if (r.atual.sobra > 0) {
-    nota += ` Atenção: no ritmo atual faltam ${currency.format(r.atual.sobra)} no fim do plano — use "Recalcular" para redistribuir.`;
+    nota += ` Atenção: no ritmo atual faltam ${brl(r.atual.sobra)} no fim do plano — use "Recalcular" para redistribuir.`;
   }
 
   return `
@@ -798,14 +1136,14 @@ function resultadoPausa(goal) {
   const cap = goal.monthlyCapacity;
   const apertado = cap && r.mensalNovo > cap;
   let nota = `Você pula ${r.pulados} depósito${r.pulados === 1 ? "" : "s"} e retoma em ${fmtDate(r.retomaEm)}, com ${r.restantes} depósitos até o prazo.`;
-  if (goal.strategy !== "fixed") nota += ` Na estratégia ${stratLabel(goal.strategy)}, o primeiro depois da pausa seria de ${currency.format(r.primeiro)}.`;
-  if (apertado) nota += ` Isso passa dos ${currency.format(cap)} por mês que você disse que consegue guardar.`;
+  if (goal.strategy !== "fixed") nota += ` Na estratégia ${stratLabel(goal.strategy)}, o primeiro depois da pausa seria de ${brl(r.primeiro)}.`;
+  if (apertado) nota += ` Isso passa dos ${brl(cap)} por mês que você disse que consegue guardar.`;
 
   return `
     <p class="sim-titulo is-alerta">Cada depósito sobe <b>${r.aumento}%</b>.</p>
     <div class="sim-numeros">
-      ${numeroSim("Depósito médio", currency.format(r.mediaNova), `hoje: ${currency.format(r.mediaAtual)}`, "alerta")}
-      ${numeroSim("Por mês", currency.format(r.mensalNovo), `hoje: ${currency.format(r.mensalAtual)}`, apertado ? "ruim" : "")}
+      ${numeroSim("Depósito médio", brl(r.mediaNova), `hoje: ${brl(r.mediaAtual)}`, "alerta")}
+      ${numeroSim("Por mês", brl(r.mensalNovo), `hoje: ${brl(r.mensalAtual)}`, apertado ? "ruim" : "")}
     </div>
     <p class="sim-nota">${nota}</p>`;
 }
@@ -858,10 +1196,10 @@ function renderAnalytics() {
     { label: "Melhor sequência", value: String(a.best), text: a.current ? `Sequência atual: ${a.current}.` : "Um atraso zera a sequência." },
     {
       label: "Valor médio pago",
-      value: currency.format(a.realizado),
+      value: brl(a.realizado),
       text: dif === 0 ? "Igual ao planejado."
-        : dif > 0 ? `${currency.format(dif)} acima do planejado.`
-        : `${currency.format(-dif)} abaixo do planejado.`,
+        : dif > 0 ? `${brl(dif)} acima do planejado.`
+        : `${brl(-dif)} abaixo do planejado.`,
     },
   ];
 
@@ -883,7 +1221,7 @@ function renderHistory() {
     <li>
       <span class="history-tag ${e.type}">${HISTORY_LABEL[e.type] || "Mudança"}</span>
       <div>
-        <p>${e.text}</p>
+        <p>${esc(semValores(e.text))}</p>
         <small>${dateTime.format(new Date(e.at))}</small>
       </div>
     </li>`).join("");
@@ -941,7 +1279,7 @@ function renderChart() {
   const grid = gridY.map((g) => {
     const y = padT + plotH - g * plotH;
     return `<line class="grid-line" x1="${padL}" y1="${y.toFixed(1)}" x2="${(W - padR).toFixed(1)}" y2="${y.toFixed(1)}" />
-            <text class="axis-text" x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${compact.format(max * g)}</text>`;
+            <text class="axis-text" x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${discreto() ? "•••" : compact.format(max * g)}</text>`;
   }).join("");
 
   const tickIdx = n <= 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1];
@@ -980,7 +1318,7 @@ function renderChart() {
   els.planTable.innerHTML = `
     <thead><tr><th>#</th><th>Data</th><th>Planejado</th><th>Realizado</th></tr></thead>
     <tbody>${chartPoints.map((p) => `
-      <tr><td>${p.number}</td><td>${fmtDate(p.date)}</td><td>${currency.format(p.planned)}</td><td>${p.real == null ? "—" : currency.format(p.real)}</td></tr>`).join("")}
+      <tr><td>${p.number}</td><td>${fmtDate(p.date)}</td><td>${brl(p.planned)}</td><td>${p.real == null ? "—" : brl(p.real)}</td></tr>`).join("")}
     </tbody>`;
 }
 
@@ -1018,8 +1356,8 @@ function chartHover(event) {
   els.chartTip.style.top = `${yOf(best.planned) / scale}px`;
   els.chartTip.innerHTML = `
     <b>Depósito ${best.number} · ${fmtDate(best.date)}</b>
-    <u><i class="swatch s1"></i> Realizado ${best.real == null ? "—" : currency.format(best.real)}</u>
-    <u><i class="swatch s2"></i> Planejado ${currency.format(best.planned)}</u>`;
+    <u><i class="swatch s1"></i> Realizado ${best.real == null ? "—" : brl(best.real)}</u>
+    <u><i class="swatch s2"></i> Planejado ${brl(best.planned)}</u>`;
 }
 
 function chartLeave() {
@@ -1046,7 +1384,7 @@ function renderDeposits() {
     <article class="dep ${d.paid ? "is-paid" : ""}" style="animation-delay:${Math.min(i, 16) * 34}ms">
       <div class="dep-num">${d.number}</div>
       <div>
-        <h3>${currency.format(d.paidAmount || d.amount)}</h3>
+        <h3>${brl(d.paidAmount || d.amount)}</h3>
         <p>${fmtDate(d.date)}${d.paid ? ` · pago em ${fmtDate(d.paidAt)}` : ""}</p>
       </div>
       <div class="dep-side">
@@ -1058,14 +1396,21 @@ function renderDeposits() {
 }
 
 /* conquistas */
+function renderNivel() {
+  const n = xpDe(state.goals);
+  els.nivelNum.textContent = String(n.nivel);
+  els.nivelNome.textContent = n.nome;
+  els.nivelBar.style.width = `${Math.max(2, Math.min(100, n.pct))}%`;
+  els.nivelTexto.textContent = n.proximo === n.nome
+    ? `${n.xp} XP · faltam ${n.falta} para o próximo nível`
+    : `${n.xp} XP · faltam ${n.falta} para ${n.proximo}`;
+}
+
 function renderAwards() {
-  const st = statsOf(state.goal);
-  const streak = streakOf(state.goal);
+  renderNivel();
   let done = 0;
-  els.awardsList.innerHTML = AWARDS.map((a, i) => {
-    const ok = a.type === "percent" ? st.percent >= a.target
-      : a.type === "streak" ? streak.best >= a.target
-      : st.paid.length >= a.target;
+  els.awardsList.innerHTML = conquistasDe(state.goal).map((a, i) => {
+    const ok = a.ok;
     if (ok) done += 1;
     return `
       <article class="award ${ok ? "is-done" : ""}" style="animation-delay:${i * 70}ms">
@@ -1090,7 +1435,7 @@ function renderCompare() {
   const totalGuardado = dados.reduce((s, d) => s + d.st.saved, 0);
   const totalAlvo = dados.reduce((s, d) => s + d.goal.targetAmount, 0);
 
-  els.comparePill.textContent = `${currency.format(totalGuardado)} de ${currency.format(totalAlvo)}`;
+  els.comparePill.textContent = `${brl(totalGuardado)} de ${brl(totalAlvo)}`;
 
   els.compareList.innerHTML = dados
     .slice()
@@ -1103,11 +1448,11 @@ function renderCompare() {
       const ativa = state.goal?.id === goal.id;
       return `
         <button class="compare-row ${ativa ? "is-active" : ""}" data-open="${goal.id}" type="button">
-          <span class="compare-name">${goal.name}${ativa ? " <i>ativa</i>" : ""}</span>
+          <span class="compare-name">${esc(goal.name)}${ativa ? " <i>ativa</i>" : ""}</span>
           <span class="compare-track" style="width:${largura.toFixed(1)}%">
             <i style="width:${preenchido.toFixed(1)}%"></i>
           </span>
-          <span class="compare-value">${st.percent.toFixed(0)}%<small>${currency.format(st.saved)} / ${currency.format(goal.targetAmount)}</small></span>
+          <span class="compare-value">${st.percent.toFixed(0)}%<small>${brl(st.saved)} / ${brl(goal.targetAmount)}</small></span>
         </button>`;
     })
     .join("");
@@ -1130,12 +1475,16 @@ function renderGoals() {
     const active = state.goal?.id === goal.id;
     const circ = 2 * Math.PI * 24;
     return `
-      <article class="goal-card ${active ? "is-active" : ""}" style="animation-delay:${i * 70}ms">
+      <article class="goal-card ${active ? "is-active" : ""}" style="animation-delay:${i * 70}ms${capaDe(goal).cor ? `;--capa:${capaDe(goal).cor}` : ""}">
         <div class="goal-top">
-          <div>
-            <p class="eyebrow">${active ? "Meta ativa" : "Meta salva"}</p>
-            <h3>${goal.name}</h3>
-            <p class="amount">${currency.format(st.saved)} de ${currency.format(goal.targetAmount)}</p>
+          <div class="goal-id">
+            ${seloHtml(goal)}
+            <div>
+              <p class="eyebrow">${active ? "Meta ativa" : "Meta salva"}${DESAFIOS[goal.desafio] ? ` · ${DESAFIOS[goal.desafio].curto}` : ""}</p>
+              <h3>${esc(goal.name)}</h3>
+              <p class="amount">${brl(st.saved)} de ${brl(goal.targetAmount)}</p>
+              ${goal.guardadoEm ? `<p class="goal-lugar">${ICONE_LUGAR}${esc(goal.guardadoEm)}</p>` : ""}
+            </div>
           </div>
           <div class="goal-ring">
             <svg viewBox="0 0 54 54">
@@ -1148,6 +1497,7 @@ function renderGoals() {
         <div class="meter"><i style="width:${st.percent}%"></i></div>
         <div class="goal-actions">
           <button class="btn btn-ghost" data-open="${goal.id}" type="button">${active ? "Aberta" : "Abrir"}</button>
+          <button class="btn btn-ghost" data-capa="${goal.id}" type="button">Personalizar</button>
           <button class="btn btn-danger" data-del="${goal.id}" type="button">Excluir</button>
         </div>
       </article>`;
@@ -1195,7 +1545,7 @@ function pintarFoto() {
 /* Recorta no centro e reduz para um quadrado. O "from-image" respeita
    a orientação gravada pela câmera — sem ele, retrato de celular
    aparece deitado. */
-async function reduzirFoto(arquivo) {
+async function reduzirFoto(arquivo, ladoFinal = FOTO_LADO, qualidade = FOTO_QUALIDADE) {
   let fonte;
   let larg;
   let alt;
@@ -1217,14 +1567,14 @@ async function reduzirFoto(arquivo) {
 
   const lado = Math.min(larg, alt);
   const cvs = document.createElement("canvas");
-  cvs.width = cvs.height = FOTO_LADO;
+  cvs.width = cvs.height = ladoFinal;
   const ctx = cvs.getContext("2d");
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(fonte, (larg - lado) / 2, (alt - lado) / 2, lado, lado, 0, 0, FOTO_LADO, FOTO_LADO);
+  ctx.drawImage(fonte, (larg - lado) / 2, (alt - lado) / 2, lado, lado, 0, 0, ladoFinal, ladoFinal);
   if (fonte.close) fonte.close();
   if (fonte.src?.startsWith("blob:")) URL.revokeObjectURL(fonte.src);
 
-  return cvs.toDataURL("image/jpeg", FOTO_QUALIDADE);
+  return cvs.toDataURL("image/jpeg", qualidade);
 }
 
 async function escolherFoto(arquivo) {
@@ -1278,6 +1628,9 @@ function readForm() {
     strategy: $('input[name="strategy"]:checked')?.value || "fixed",
     monthlyCapacity: parseMoney(els.monthlyCapacity.value),
     reason: els.goalReason.value,
+    guardadoEm: limparLocal(els.goalLugar.value),
+    desafio: state.desafioForm || "",
+    capa: sanitizeCapa(state.capaForm || capaPadrao(els.goalReason.value)),
   };
 }
 
@@ -1661,6 +2014,8 @@ function startNewGoal() {
   state.editing = false;
   state.screen = "dashboard";
   els.goalForm.reset();
+  state.desafioForm = null;
+  state.capaForm = null;
   setDefaultDeadline();
   goToStep(1);
   render();
@@ -1676,6 +2031,9 @@ function startEditGoal() {
   els.frequency.value = state.goal.frequency;
   els.monthlyCapacity.value = fmtMoneyBR(state.goal.monthlyCapacity);
   els.goalReason.value = state.goal.reason;
+  els.goalLugar.value = state.goal.guardadoEm || "";
+  state.desafioForm = state.goal.desafio || null;
+  state.capaForm = state.goal.capa?.emoji ? state.goal.capa : null;
   const radio = $(`input[name="strategy"][value="${state.goal.strategy}"]`);
   if (radio) radio.checked = true;
   state.editing = true;
@@ -1696,19 +2054,35 @@ function saveCurrentGoal() {
 function toggleDeposit(id, custom = null) {
   const d = state.goal.deposits.find((x) => x.id === id);
   if (!d) return;
+  const antes = xpDe(state.goals);
+  let msg;
   if (d.paid) {
     d.paid = false; d.paidAt = ""; d.paidAmount = 0;
-    toast("Depósito voltou para pendente.");
+    msg = fala("desfeito");
   } else {
     d.paid = true;
     d.paidAt = new Date().toISOString();
     d.paidAmount = custom && custom > 0 ? money(custom) : d.amount;
     burstConfetti();
     const st = statsOf(state.goal);
-    toast(st.percent >= 100 ? "Meta conquistada! Que jornada." : "Depósito concluído. Seu futuro agradece.");
+    msg = st.percent >= 100 ? fala("concluida")
+      : state.goal.desafio === "semgastar" ? fala("pagoSemGastar")
+      : paidOnTime(d) ? fala("pago", { valor: brl(d.paidAmount) })
+      : fala("pagoAtrasado");
   }
   saveCurrentGoal();
   render();
+
+  /* XP: derivado das metas, então é só comparar antes e depois */
+  const depois = xpDe(state.goals);
+  const ganho = depois.xp - antes.xp;
+  if (depois.nivel > antes.nivel) {
+    burstConfetti();
+    msg = `Subiu para o nível ${depois.nivel}: ${depois.nome}! +${ganho} XP`;
+  } else if (ganho > 0) {
+    msg = `${msg} +${ganho} XP`;
+  }
+  toast(msg);
 }
 
 /* edição de um depósito, sem mexer no resto do plano */
@@ -2383,8 +2757,8 @@ function checkReminders(forcar = false) {
 
   const total = vencidos.reduce((s, d) => s + d.amount, 0);
   const corpo = vencidos.length === 1
-    ? `Depósito ${vencidos[0].number} de ${currency.format(vencidos[0].amount)} venceu em ${fmtDate(vencidos[0].date)}.`
-    : `${vencidos.length} depósitos em aberto, somando ${currency.format(total)}.`;
+    ? `Depósito ${vencidos[0].number} de ${brl(vencidos[0].amount)} venceu em ${fmtDate(vencidos[0].date)}.`
+    : `${vencidos.length} depósitos em aberto, somando ${brl(total)}.`;
 
   try {
     new Notification(state.goal.name, {
@@ -2449,7 +2823,7 @@ function drawShareCard(goal, st) {
 
   x.fillStyle = "#6ee7b7";
   x.font = "600 42px Inter, system-ui, sans-serif";
-  x.fillText(`${currency.format(st.saved)} de ${currency.format(goal.targetAmount)}`, cx, S * 0.815);
+  x.fillText(`${brl(st.saved)} de ${brl(goal.targetAmount)}`, cx, S * 0.815);
 
   const streak = streakOf(goal);
   if (streak.current >= 2) {
@@ -2594,6 +2968,9 @@ function cmdActions() {
     { label: "Criar nova meta", hint: "Ação", run: startNewGoal },
     { label: "Concluir próximo depósito", hint: "Ação", run: payNext },
     { label: "Recalcular plano", hint: "Ação", run: recalculate },
+    { label: discreto() ? "Mostrar valores" : "Esconder valores", hint: "Ação", run: () => alternarDiscreto() },
+    { label: "Personalizar meta (capa e lugar)", hint: "Ação", run: () => abrirCapa() },
+    { label: "Corrigir meta pela inflação", hint: "Ação", run: () => { showScreen("plan"); els.inflaCard.scrollIntoView({ behavior: "smooth", block: "center" }); } },
     { label: "Instalar aplicativo", hint: "Ação", run: promptInstall },
     { label: "Sair da conta", hint: "Ação", run: logout },
   ];
@@ -2680,10 +3057,12 @@ els.goalForm.addEventListener("submit", (event) => {
   }
   state.editing = false;
   state.screen = "dashboard";
+  state.desafioForm = null;
+  state.capaForm = null;
   saveCurrentGoal();
   render();
   burstConfetti();
-  toast(wasEditing ? "Meta atualizada e rota recalculada." : "Plano criado. Agora é seguir a rota.");
+  toast(wasEditing ? "Meta atualizada e rota recalculada." : fala("criada"));
 });
 
 els.stepNext.addEventListener("click", () => goToStep(state.step + 1));
@@ -2692,19 +3071,68 @@ els.goalForm.addEventListener("input", renderPreview);
 els.goalForm.addEventListener("change", renderPreview);
 
 els.exampleBtn.addEventListener("click", () => {
+  state.desafioForm = null;
+  state.capaForm = null;
+  renderDesafios();
   els.goalName.value = "Reserva de emergência";
   els.goalAmount.value = fmtMoneyBR(18000);
   els.currentAmount.value = fmtMoneyBR(1200);
   els.frequency.value = "weekly";
   els.monthlyCapacity.value = fmtMoneyBR(1400);
   els.goalReason.value = "reserva";
+  els.goalLugar.value = "Caixinha Nubank";
   $('input[name="strategy"][value="progressive"]').checked = true;
   setDefaultDeadline();
   renderPreview();
   toast("Exemplo preenchido. Avance para ver o plano.");
 });
 
-els.cancelEditBtn.addEventListener("click", () => { state.editing = false; render(); });
+els.cancelEditBtn.addEventListener("click", () => { state.editing = false; state.desafioForm = null; state.capaForm = null; render(); });
+
+/* v50: olho, preferências, capa e inflação */
+els.olhoBtn.addEventListener("click", () => alternarDiscreto());
+els.prefDiscreto.addEventListener("change", (e) => alternarDiscreto(e.target.checked));
+els.prefFalas.addEventListener("change", (e) => {
+  prefs.falas = e.target.checked;
+  salvarPrefs();
+  render();
+  toast(prefs.falas ? "Personalidade ligada. Prometo me comportar. Mais ou menos." : "Mensagens neutras a partir de agora.");
+});
+els.lugaresSugeridos.innerHTML = LOCAIS_SUGERIDOS.map((l) => `<option value="${l}"></option>`).join("");
+els.capaBtn.addEventListener("click", () => abrirCapa());
+els.capaEmojis.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-emoji]");
+  if (!b) return;
+  capaRascunho.emoji = b.dataset.emoji;
+  capaRascunho.foto = ""; // escolher emoji troca a foto pelo emoji
+  pintarRascunho();
+});
+els.capaCores.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cor]");
+  if (!b) return;
+  capaRascunho.cor = b.dataset.cor;
+  pintarRascunho();
+});
+els.capaFotoBtn.addEventListener("click", () => els.capaFotoInput.click());
+els.capaFotoInput.addEventListener("change", (e) => {
+  const arquivo = e.target.files?.[0];
+  e.target.value = "";
+  escolherFotoCapa(arquivo);
+});
+els.capaFotoRemover.addEventListener("click", () => { capaRascunho.foto = ""; pintarRascunho(); });
+els.capaCancel.addEventListener("click", fecharCapa);
+els.capaSave.addEventListener("click", salvarCapa);
+els.capaDlg.addEventListener("click", (e) => { if (e.target === els.capaDlg) fecharCapa(); });
+els.capaLugar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); salvarCapa(); } });
+els.inflaBtn.addEventListener("click", acaoInfla);
+els.inflaTaxa.addEventListener("input", () => {
+  const t = parseMoney(els.inflaTaxa.value.replace(/[^\d,.]/g, ""));
+  if (!(t > 0 && t <= 30)) return;
+  prefs.inflaTaxa = Math.round(t * 100) / 100;
+  salvarPrefs();
+  renderInfla();
+});
+els.inflaTaxa.addEventListener("blur", () => renderInfla());
 els.newGoalBtn.addEventListener("click", startNewGoal);
 els.newGoalBtn2.addEventListener("click", startNewGoal);
 els.editGoalBtn.addEventListener("click", startEditGoal);
@@ -2755,6 +3183,10 @@ document.addEventListener("click", (event) => {
   if (open) return openGoal(open.dataset.open);
   const del = event.target.closest("[data-del]");
   if (del) return deleteGoal(del.dataset.del);
+  const capa = event.target.closest("[data-capa]");
+  if (capa) return abrirCapa(capa.dataset.capa);
+  const desafio = event.target.closest("[data-desafio]");
+  if (desafio) return usarDesafio(desafio.dataset.desafio);
   const depEdit = event.target.closest("[data-dep-edit]");
   if (depEdit) return openDepositEditor(depEdit.dataset.depEdit);
   const dep = event.target.closest("[data-dep]");
@@ -2865,6 +3297,10 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "Escape" && !els.saldoDlg.classList.contains("is-hidden")) {
     fecharSaldo();
+    return;
+  }
+  if (event.key === "Escape" && !els.capaDlg.classList.contains("is-hidden")) {
+    fecharCapa();
     return;
   }
   if (els.cmdPalette.classList.contains("is-hidden")) return;
