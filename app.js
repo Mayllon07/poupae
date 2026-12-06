@@ -641,6 +641,7 @@ function moveGlider() {
   }
 }
 
+const ICONE_EDITAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16z"/></svg>';
 const ICONE_LUGAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 
 /* selo (emoji ou foto) + cor da meta no herói */
@@ -697,6 +698,8 @@ function renderDashboard() {
   if (streak.current >= 2) {
     chips.unshift(`<span class="pill pill-streak">${streak.current} seguidos no prazo</span>`);
   }
+  // no celular os botões do topo somem; o editar vem para cá
+  chips.push(`<button class="pill pill-editar" type="button" data-edit-goal="${esc(goal.id)}">${ICONE_EDITAR}Editar meta</button>`);
   const nv = xpDe(state.goals);
   chips.unshift(`<button class="pill pill-nivel" type="button" data-screen="awards" title="${nv.xp} XP">Nv. ${nv.nivel} · ${nv.nome}</button>`);
   els.heroChips.innerHTML = chips.join("");
@@ -1368,6 +1371,11 @@ function chartLeave() {
 
 /* depósitos */
 function renderDeposits() {
+  /* o destaque do filtro só tem tamanho com a tela visível: com ela
+     oculta, offsetWidth é 0 e o "Todos" ficava sem destaque até o clique */
+  if (state.screen === "deposits") {
+    moverSegmento(els.depositFilter, els.depositFilter.querySelector(`[data-filter="${state.filter}"]`));
+  }
   const q = state.search.trim().toLowerCase();
   const list = state.goal.deposits.filter((d) => {
     const okFilter = state.filter === "all" || (state.filter === "paid" && d.paid) || (state.filter === "pending" && !d.paid);
@@ -1497,6 +1505,7 @@ function renderGoals() {
         <div class="meter"><i style="width:${st.percent}%"></i></div>
         <div class="goal-actions">
           <button class="btn btn-ghost" data-open="${goal.id}" type="button">${active ? "Aberta" : "Abrir"}</button>
+          <button class="btn btn-ghost" data-edit-goal="${goal.id}" type="button">Editar</button>
           <button class="btn btn-ghost" data-capa="${goal.id}" type="button">Personalizar</button>
           <button class="btn btn-danger" data-del="${goal.id}" type="button">Excluir</button>
         </div>
@@ -3183,6 +3192,11 @@ document.addEventListener("click", (event) => {
   if (open) return openGoal(open.dataset.open);
   const del = event.target.closest("[data-del]");
   if (del) return deleteGoal(del.dataset.del);
+  const editar = event.target.closest("[data-edit-goal]");
+  if (editar) {
+    if (state.goal?.id !== editar.dataset.editGoal) openGoal(editar.dataset.editGoal);
+    return startEditGoal();
+  }
   const capa = event.target.closest("[data-capa]");
   if (capa) return abrirCapa(capa.dataset.capa);
   const desafio = event.target.closest("[data-desafio]");

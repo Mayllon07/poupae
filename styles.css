@@ -2430,7 +2430,10 @@ button.capa-selo:hover { transform: scale(1.06) rotate(-3deg); border-color: var
 }
 .pill-desafio { color: var(--series-1); border-color: color-mix(in srgb, var(--series-1) 40%, transparent); }
 .pill-lugar { cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 600; }
-.pill-lugar svg, .goal-lugar svg, .onde-nome svg { width: 13px; height: 13px; flex: none; }
+/* "Editar meta" no herói: só no celular, onde o botão do topo some */
+.pill-editar { display: none; cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 600; }
+@media (max-width: 620px) { .pill-editar { display: inline-flex; } }
+.pill-editar svg, .pill-lugar svg, .goal-lugar svg, .onde-nome svg { width: 13px; height: 13px; flex: none; }
 
 /* cards de meta */
 .goal-card { --capa: var(--series-1); }
