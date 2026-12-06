@@ -2789,9 +2789,9 @@ els.simExtraChips.addEventListener("click", (event) => {
   els.simExtraValor.value = fmtMoneyBR(state.sim.extra);
   renderSim();
 });
-/* meses de pausa: inteiro entre 0 e 120 (dez anos já passa de
-   qualquer prazo razoável) */
-const SIM_MESES_MAX = 120;
+/* meses de pausa: inteiro entre 0 e 99 — cabe em dois dígitos no
+   campo e já passa de qualquer prazo razoável */
+const SIM_MESES_MAX = 99;
 function definirMeses(valor, { reescrever = true } = {}) {
   const n = Math.min(SIM_MESES_MAX, Math.max(0, Math.floor(Number(valor) || 0)));
   state.sim.meses = n;
