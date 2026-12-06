@@ -1011,6 +1011,9 @@ p { margin: 0; }
 .btn-alt:hover { border-color: color-mix(in srgb, var(--series-1) 45%, transparent); }
 .btn-alt:active { transform: scale(0.965); transition-duration: 110ms; }
 .btn-alt svg { width: 17px; height: 17px; color: var(--series-1); }
+.btn-alt + .btn-alt { margin-top: 10px; }
+.btn-alt:disabled,
+.btn-entrar:disabled { opacity: 0.55; cursor: progress; }
 
 .form-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .form-note { font-size: 0.76rem; color: var(--ink-3); text-align: center; margin-top: 16px; }

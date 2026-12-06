@@ -3,7 +3,7 @@
 
 /* Ao mudar a versão, atualize também os dois selos .app-version
    do index.html — são eles que revelam qual versão o aparelho roda. */
-const VERSION = "poupae-v41";
+const VERSION = "poupae-v42";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -12,6 +12,7 @@ const SHELL = [
   "./index.html",
   "./styles.css",
   "./core.js",
+  "./nuvem.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icons/logo-mark.png",
@@ -115,7 +116,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // externo (fontes): usa o cache se houver, senão busca e guarda
+  /* Externo: só fontes e o código do Firebase vão para o cache. O
+     resto (login, banco de dados) tem que passar direto — guardar uma
+     resposta do Firestore em cache entregaria dado velho para sempre. */
+  const cacheavel =
+    url.hostname === "fonts.googleapis.com" ||
+    url.hostname === "fonts.gstatic.com" ||
+    (url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/"));
+  if (!cacheavel) return;
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

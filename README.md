@@ -2,7 +2,9 @@
 
 App de metas financeiras. Você define quanto quer juntar e até quando; ele monta
 um plano de depósitos, mostra a rota com marcos, acompanha o progresso e libera
-conquistas. Tudo fica salvo no próprio navegador — não existe servidor de dados.
+conquistas. A conta e as metas ficam salvas na nuvem (Firebase) e aparecem em
+qualquer aparelho; uma cópia local deixa o app abrir na hora e funcionar sem
+internet.
 
 Instalável como aplicativo (PWA) e funciona offline.
 
@@ -28,6 +30,7 @@ Atalho de teclado: `Ctrl + K` abre a paleta de comandos.
 | `styles.css` | Sistema visual e animações |
 | `core.js` | Cálculo do plano — lógica pura, sem DOM |
 | `app.js` | Interface, render e motor de animação |
+| `nuvem.js` | Contas e sincronização com o Firebase (e onde fica o `firebaseConfig`) |
 | `testes.html` | Suíte de testes do `core.js` |
 | `manifest.webmanifest` | Torna o app instalável (nome, ícones, atalhos) |
 | `sw.js` | Service worker — cache offline |
@@ -142,7 +145,47 @@ então dá para instalar e testar o modo offline sem publicar nada.
 
 ## Dados
 
-Contas e metas ficam em `localStorage`, presos ao navegador e ao endereço.
-Publicar em um domínio novo significa começar do zero — não há sincronização
-entre aparelhos, e a senha guardada não é criptografia de verdade (é apenas
-codificação), então não reaproveite uma senha importante.
+Com `FIREBASE_CONFIG` preenchido em `nuvem.js`, a conta é do Firebase
+Authentication (e-mail e senha ou Google) e os dados ficam no Firestore:
+
+| Caminho | Conteúdo |
+|---|---|
+| `users/{uid}` | nome e foto |
+| `users/{uid}/goals/{id}` | cada meta, como texto JSON no campo `dados` |
+
+O `localStorage` segue como cópia local. As mudanças sobem na hora; sem
+internet, ficam na fila e sobem quando a conexão volta. O que muda em outro
+aparelho aparece sozinho na tela.
+
+Contas antigas, criadas quando tudo era só local, migram sozinhas: ao entrar
+com o mesmo e-mail e senha, a conta é criada na nuvem e as metas sobem junto.
+
+Com `FIREBASE_CONFIG = null`, o app volta ao modo antigo: tudo só no navegador.
+
+### Configurar o Firebase
+
+1. Authentication → Método de login: ativar **E-mail/senha** e **Google**.
+2. Authentication → Configurações → Domínios autorizados: adicionar
+   `mayllon07.github.io`.
+3. Firestore Database → Regras:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+O `firebaseConfig` não é segredo: ele aparece no código de qualquer app que usa
+Firebase. Quem protege os dados são essas regras — cada conta só lê e grava o
+que é dela.
+
+### Testar com o emulador
+
+Com os emuladores do Firebase rodando (`firebase emulators:start --only
+auth,firestore --project demo-poupae`), abra `http://localhost:5500/?emulador=1`.
+O app passa a usar os emuladores em vez do projeto real.

@@ -26,6 +26,9 @@ const els = {
   authName: $("#authName"),
   authEmail: $("#authEmail"),
   authPassword: $("#authPassword"),
+  googleBtn: $("#googleBtn"),
+  fotoNota: $("#fotoNota"),
+  backupTexto: $("#backupTexto"),
   togglePass: $("#togglePass"),
   remember: $("#remember"),
   helpBtn: $("#helpBtn"),
@@ -236,6 +239,7 @@ function saveGoals() {
   if (!state.user) return;
   localStorage.setItem(goalsKey(), JSON.stringify(state.goals));
   if (state.goal) localStorage.setItem(activeKey(), state.goal.id);
+  enviarMetas();
 }
 function pickActiveGoal(goals, email) {
   if (!goals.length) return null;
@@ -245,7 +249,11 @@ function pickActiveGoal(goals, email) {
 function getSessionUser() {
   const email = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
   if (!email) return null;
-  return loadAccounts()[email] || null;
+  const account = loadAccounts()[email] || null;
+  /* com a nuvem ligada, uma conta que só existe neste aparelho precisa
+     entrar de novo: é nesse login que ela é levada para a nuvem */
+  if (account && Nuvem.ativa && !account.uid) return null;
+  return account;
 }
 
 /* ── estado ──────────────────────────────────────────────── */
@@ -470,7 +478,7 @@ function renderAuth() {
 
   els.authTitle.textContent = criando ? "Criar conta" : "Bem-vindo de volta";
   els.authSub.textContent = criando
-    ? "Fica tudo neste aparelho — nada vai para a internet."
+    ? (Nuvem.ativa ? "Suas metas ficam salvas na conta, em qualquer aparelho." : "Fica tudo neste aparelho — nada vai para a internet.")
     : "Suas metas continuam de onde pararam.";
 
   els.fieldName.classList.toggle("is-hidden", !criando);
@@ -1121,6 +1129,7 @@ async function escolherFoto(arquivo) {
   }
   state.user = conta;
   pintarFoto();
+  enviarPerfil({ photo: dataUri });
   toast("Foto atualizada.");
 }
 
@@ -1131,6 +1140,7 @@ function removerFoto() {
   saveAccounts();
   state.user = conta;
   pintarFoto();
+  enviarPerfil({ photo: null });
   toast("Foto removida.");
 }
 
@@ -1855,6 +1865,7 @@ function setAuthMode(mode) {
 
 async function handleAuth(event) {
   event.preventDefault();
+  if (Nuvem.ativa) return handleAuthNuvem();
   const email = els.authEmail.value.trim().toLowerCase();
   const password = els.authPassword.value;
 
@@ -1884,6 +1895,178 @@ async function handleAuth(event) {
   signIn(account, `Bom te ver de novo, ${account.name.split(" ")[0]}.`);
 }
 
+/* ── autenticação na nuvem ───────────────────────────────── */
+let autenticando = false;
+
+function travarAuth(trava) {
+  autenticando = trava;
+  els.authSubmit.disabled = trava;
+  els.googleBtn.disabled = trava;
+  els.authForm.setAttribute("aria-busy", String(trava));
+}
+
+async function handleAuthNuvem() {
+  if (autenticando) return;
+  const email = els.authEmail.value.trim().toLowerCase();
+  const password = els.authPassword.value;
+  const lembrar = els.remember.checked;
+  if (!email) return toast("Informe seu e-mail.");
+
+  if (state.authMode === "register") {
+    const name = els.authName.value.trim();
+    if (!name) return toast("Informe seu nome para criar a conta.");
+    if (password.length < 6) return toast("Use uma senha com pelo menos 6 caracteres.");
+    if (password !== els.authConfirm.value) {
+      els.authConfirm.focus();
+      return toast("As senhas não conferem. Repita a mesma senha.");
+    }
+    travarAuth(true);
+    try {
+      const user = await Nuvem.criar(name, email, password, lembrar);
+      await aposEntrarNuvem(user, { name, message: "Conta criada. Bem-vindo ao Poupaê." });
+    } catch (erro) {
+      if (erro?.code === "auth/email-already-in-use") {
+        setAuthMode("login");
+        els.authEmail.value = email;
+      }
+      toast(Nuvem.mensagem(erro));
+    } finally {
+      travarAuth(false);
+    }
+    return;
+  }
+
+  travarAuth(true);
+  try {
+    const user = await Nuvem.entrar(email, password, lembrar);
+    await aposEntrarNuvem(user, {});
+  } catch (erro) {
+    /* Conta criada antes da nuvem existir: ela só está neste aparelho.
+       Se a senha confere com a guardada aqui, a conta é criada na
+       nuvem com a mesma senha e as metas sobem junto — a pessoa só
+       percebe que agora entra de qualquer lugar. */
+    const local = state.accounts[email];
+    const semConta = ["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(erro?.code);
+    if (semConta && local && !local.uid && local.passwordHash && (await verifyPassword(password, local))) {
+      try {
+        const user = await Nuvem.criar(local.name, email, password, lembrar);
+        await aposEntrarNuvem(user, { name: local.name, message: "Sua conta agora fica salva na nuvem." });
+        return;
+      } catch (erro2) {
+        toast(Nuvem.mensagem(erro2));
+        return;
+      }
+    }
+    toast(Nuvem.mensagem(erro));
+  } finally {
+    travarAuth(false);
+  }
+}
+
+async function entrarComGoogle() {
+  if (autenticando) return;
+  travarAuth(true);
+  try {
+    const user = await Nuvem.entrarGoogle(els.remember.checked);
+    await aposEntrarNuvem(user, {});
+  } catch (erro) {
+    toast(Nuvem.mensagem(erro));
+  } finally {
+    travarAuth(false);
+  }
+}
+
+/* Depois do login: busca perfil e metas na nuvem antes de abrir o
+   app, para não piscar a tela de "crie sua primeira meta" num
+   aparelho novo. Na primeira vez que a conta entra neste aparelho,
+   as metas que já estavam aqui sobem para a nuvem. */
+async function aposEntrarNuvem(user, { name = "", message = "" }) {
+  const email = (user.email || "").toLowerCase();
+  const local = state.accounts[email];
+  const primeiraVezAqui = !local || local.uid !== user.uid;
+
+  let perfil = await Nuvem.lerPerfil(user.uid);
+  if (!perfil) {
+    perfil = {
+      name: name || user.displayName || local?.name || email.split("@")[0],
+      photo: local?.photo || user.photoURL || null,
+    };
+    await Nuvem.salvarPerfil(user.uid, perfil);
+  }
+
+  let metas = await Nuvem.lerMetas(user.uid);
+  if (primeiraVezAqui) {
+    const daqui = loadGoals(email);
+    const naNuvem = new Set(metas.map((g) => g.id));
+    const novas = daqui.filter((g) => !naNuvem.has(g.id));
+    if (novas.length) {
+      metas = [...metas, ...novas];
+      Nuvem.salvarMetas(user.uid, metas).catch((e) => toast(Nuvem.mensagem(e)));
+    }
+  }
+  localStorage.setItem(goalsKey(email), JSON.stringify(metas));
+
+  const account = {
+    name: perfil.name || email,
+    email,
+    uid: user.uid,
+    createdAt: local?.createdAt || user.metadata?.creationTime || new Date().toISOString(),
+  };
+  if (perfil.photo) account.photo = perfil.photo;
+  state.accounts[email] = account;
+  saveAccounts();
+  signIn(account, message || `Bom te ver de novo, ${account.name.split(" ")[0]}.`);
+}
+
+/* Mantém a tela em dia com o que muda em outros aparelhos. */
+let pararEscuta = null;
+
+function escutarNuvem() {
+  if (!Nuvem.ativa || !state.user?.uid || pararEscuta) return;
+  const uid = state.user.uid;
+  pararEscuta = () => {};
+  Nuvem.ouvir(uid, {
+    aoMudarMetas(metas) {
+      if (state.user?.uid !== uid) return;
+      if (JSON.stringify(metas) === JSON.stringify(state.goals)) return;
+      state.goals = metas;
+      state.goal = pickActiveGoal(metas, state.user.email);
+      localStorage.setItem(goalsKey(), JSON.stringify(metas));
+      if (!state.goal) state.editing = false;
+      render();
+    },
+    aoMudarPerfil(perfil) {
+      if (state.user?.uid !== uid) return;
+      const conta = state.accounts[state.user.email];
+      if (!conta) return;
+      if (perfil.name) conta.name = perfil.name;
+      if (perfil.photo) conta.photo = perfil.photo;
+      else delete conta.photo;
+      saveAccounts();
+      state.user = conta;
+      render();
+    },
+  }).then((parar) => {
+    if (state.user?.uid === uid && pararEscuta) pararEscuta = parar;
+    else parar();
+  }).catch(() => { pararEscuta = null; });
+}
+
+function pararNuvem() {
+  if (pararEscuta) pararEscuta();
+  pararEscuta = null;
+}
+
+function enviarMetas() {
+  if (!Nuvem.ativa || !state.user?.uid) return;
+  Nuvem.salvarMetas(state.user.uid, state.goals).catch((erro) => toast(Nuvem.mensagem(erro)));
+}
+
+function enviarPerfil(dados) {
+  if (!Nuvem.ativa || !state.user?.uid) return;
+  Nuvem.salvarPerfil(state.user.uid, dados).catch((erro) => toast(Nuvem.mensagem(erro)));
+}
+
 function signIn(account, message) {
   state.user = account;
   state.goals = loadGoals(account.email);
@@ -1896,9 +2079,12 @@ function signIn(account, message) {
   if (!state.goal) { els.goalForm.reset(); setDefaultDeadline(); goToStep(1); }
   render();
   toast(message);
+  escutarNuvem();
 }
 
 function logout() {
+  pararNuvem();
+  if (Nuvem.ativa) Nuvem.sair().catch(() => {});
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   Object.assign(state, { authed: false, user: null, goals: [], goal: null, editing: false, authMode: "login", screen: "dashboard" });
@@ -1918,6 +2104,27 @@ async function updateAccount(event) {
   const account = state.accounts[state.user.email];
   if (!account) { logout(); return toast("Conta não encontrada neste navegador."); }
 
+  if (Nuvem.ativa && account.uid) {
+    if (next) {
+      if (!Nuvem.usaSenha()) return toast("Sua conta entra pelo Google: a senha é a da sua conta Google.");
+      if (next.length < 6) return toast("A nova senha precisa ter ao menos 6 caracteres.");
+      if (!cur) return toast("Digite a senha atual para trocar a senha.");
+      try {
+        await Nuvem.trocarSenha(cur, next);
+      } catch (erro) {
+        return toast(erro?.code === "auth/invalid-credential" || erro?.code === "auth/wrong-password"
+          ? "A senha atual não confere."
+          : Nuvem.mensagem(erro));
+      }
+    }
+    account.name = name;
+    state.user = account;
+    saveAccounts();
+    enviarPerfil({ name });
+    render();
+    return toast(next ? "Conta e senha atualizadas." : "Conta atualizada.");
+  }
+
   if (next) {
     if (!(await verifyPassword(cur, account))) return toast("Digite a senha atual para trocar a senha.");
     if (next.length < 6) return toast("A nova senha precisa ter ao menos 6 caracteres.");
@@ -1933,6 +2140,31 @@ async function updateAccount(event) {
 
 function deleteAccount() {
   const total = state.goals.length;
+  if (Nuvem.ativa && state.user?.uid) {
+    if (!Nuvem.loginRecente()) return toast("Por segurança, saia e entre de novo antes de excluir a conta.");
+    return askConfirm({
+      title: "Excluir esta conta?",
+      text: `Isso apaga a conta e ${total} meta${total === 1 ? "" : "s"} de todos os aparelhos.`,
+      note: "Isso <b>não tem como desfazer</b>. Exporte um backup antes se quiser guardar seus dados.",
+      okLabel: "Excluir tudo",
+      onOk: async () => {
+        const { email, uid } = state.user;
+        try {
+          pararNuvem();
+          await Nuvem.excluirConta(uid);
+        } catch (erro) {
+          escutarNuvem();
+          return toast(Nuvem.mensagem(erro));
+        }
+        delete state.accounts[email];
+        saveAccounts();
+        localStorage.removeItem(goalsKey(email));
+        localStorage.removeItem(activeKey(email));
+        logout();
+        toast("Conta excluída.");
+      },
+    });
+  }
   askConfirm({
     title: "Excluir esta conta?",
     text: `Isso apaga a conta e ${total} meta${total === 1 ? "" : "s"} deste navegador.`,
@@ -2212,6 +2444,7 @@ function handleImportFile(file) {
       if (state.authed && state.user.email === res.email) {
         state.goals = loadGoals(res.email);
         state.goal = pickActiveGoal(state.goals, res.email);
+        enviarMetas();
         render();
       }
       toast(state.authed
@@ -2280,11 +2513,25 @@ els.togglePass.addEventListener("click", () => {
   els.authPassword.type = showing ? "password" : "text";
   els.togglePass.textContent = showing ? "Mostrar" : "Ocultar";
 });
-/* Não existe "recuperar senha" sem servidor. O aviso diz a verdade e
-   aponta o único caminho real: restaurar um backup. */
-els.helpBtn.addEventListener("click", () =>
-  toast("A senha protege só este aparelho e não pode ser recuperada. Restaure um backup ou crie outra conta.")
-);
+/* Sem a nuvem, não existe "recuperar senha": o aviso diz a verdade e
+   aponta o único caminho real, restaurar um backup. Com a nuvem, o
+   Firebase manda o link de redefinição por e-mail. */
+els.helpBtn.addEventListener("click", async () => {
+  if (!Nuvem.ativa) {
+    return toast("A senha protege só este aparelho e não pode ser recuperada. Restaure um backup ou crie outra conta.");
+  }
+  const email = els.authEmail.value.trim().toLowerCase();
+  if (!email) { els.authEmail.focus(); return toast("Digite seu e-mail acima e toque de novo em \"Esqueci minha senha\"."); }
+  try {
+    await Nuvem.redefinirSenha(email);
+    toast("Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova.");
+  } catch (erro) {
+    toast(erro?.code === "auth/user-not-found"
+      ? "Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova."
+      : Nuvem.mensagem(erro));
+  }
+});
+els.googleBtn.addEventListener("click", entrarComGoogle);
 els.authSwapBtn.addEventListener("click", () =>
   setAuthMode(state.authMode === "register" ? "login" : "register")
 );
@@ -2671,7 +2918,33 @@ function applyLaunchScreen() {
   }
 }
 
+/* ── nuvem ───────────────────────────────────────────────── */
+/* Com a nuvem ligada, o app abre na hora com a cópia local e o
+   Firebase confirma a sessão logo depois. Se a sessão não existir
+   mais (senha trocada em outro aparelho, conta excluída), sai. */
+function ligarNuvem() {
+  if (!Nuvem.ativa) return;
+  els.googleBtn.classList.remove("is-hidden");
+  els.fotoNota.textContent = "A foto fica salva na sua conta.";
+  els.backupTexto.textContent = "Suas metas ficam salvas na sua conta. Exporte um arquivo se quiser uma cópia guardada à parte.";
+
+  Nuvem.iniciar((user) => {
+    if (autenticando) return; // o próprio login cuida de abrir o app
+    if (!user) {
+      if (state.authed && state.user?.uid) logout();
+      return;
+    }
+    if (state.authed && state.user?.uid === user.uid) { escutarNuvem(); return; }
+    if (!state.authed) {
+      aposEntrarNuvem(user, {}).catch((erro) => toast(Nuvem.mensagem(erro)));
+    }
+  }).catch(() => {
+    /* sem internet na primeira carga: o app segue com a cópia local */
+  });
+}
+
 /* ── inicialização ───────────────────────────────────────── */
+ligarNuvem();
 setDefaultDeadline();
 goToStep(1);
 render();
