@@ -169,7 +169,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v44</span>
+          <span class="app-version">v45</span>
         </p>
       </section>
     </main>
@@ -573,7 +573,15 @@
               </div>
 
               <div id="simPausa" class="sim-painel is-hidden">
-                <p class="sim-rotulo">Quantos meses sem depositar, a partir de hoje?</p>
+                <p class="sim-rotulo" id="simMesesRotulo">Quantos meses sem depositar, a partir de hoje?</p>
+                <div class="sim-passo">
+                  <button id="simMenos" type="button" aria-label="Um mês a menos">−</button>
+                  <label class="sim-passo-campo">
+                    <input id="simMeses" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="0" aria-labelledby="simMesesRotulo" />
+                    <span id="simMesesUnidade">meses</span>
+                  </label>
+                  <button id="simMais" type="button" aria-label="Um mês a mais">+</button>
+                </div>
                 <div class="sim-chips" id="simPausaChips">
                   <button type="button" data-meses="1">1 mês</button>
                   <button type="button" data-meses="2">2 meses</button>
@@ -650,7 +658,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v44</span>
+              <span class="app-version">Poupaê v45</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">

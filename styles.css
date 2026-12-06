@@ -1705,6 +1705,55 @@ kbd {
 .sim-painel { display: grid; gap: 12px; }
 .sim-rotulo { font-size: 0.82rem; color: var(--ink-2); }
 .sim-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-passo { display: flex; align-items: stretch; gap: 8px; max-width: 280px; }
+.sim-passo > button {
+  flex: none;
+  width: 48px;
+  border: 1px solid var(--glass-brd);
+  border-radius: var(--r-md);
+  background: var(--glass-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 200ms var(--ease), transform 420ms var(--mola);
+}
+.sim-passo > button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--series-1) 45%, transparent); }
+.sim-passo > button:active:not(:disabled) { transform: scale(0.92); transition-duration: 110ms; }
+.sim-passo > button:disabled { opacity: 0.35; cursor: not-allowed; }
+.sim-passo-campo {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-brd);
+  border-radius: var(--r-md);
+  background: var(--glass-soft);
+  cursor: text;
+  transition: border-color 200ms var(--ease);
+}
+.sim-passo-campo:focus-within { border-color: color-mix(in srgb, var(--series-1) 60%, transparent); }
+.sim-passo-campo input {
+  width: 3.2ch;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: Sora, Inter, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.sim-passo-campo input::-webkit-outer-spin-button,
+.sim-passo-campo input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sim-passo-campo input::placeholder { color: var(--ink-3); }
+.sim-passo-campo span { font-size: 0.85rem; color: var(--ink-2); }
 .sim-chips button {
   padding: 8px 14px;
   border: 1px solid var(--glass-brd);

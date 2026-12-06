@@ -152,6 +152,10 @@ const els = {
   simExtraChips: $("#simExtraChips"),
   simPausa: $("#simPausa"),
   simPausaChips: $("#simPausaChips"),
+  simMeses: $("#simMeses"),
+  simMesesUnidade: $("#simMesesUnidade"),
+  simMenos: $("#simMenos"),
+  simMais: $("#simMais"),
   simResultado: $("#simResultado"),
   depositList: $("#depositList"),
   awardsPill: $("#awardsPill"),
@@ -774,7 +778,7 @@ function resultadoExtra(goal) {
 
 function resultadoPausa(goal) {
   if (!state.sim.meses) {
-    return `<p class="sim-vazio">Escolha por quanto tempo você ficaria sem depositar.</p>`;
+    return `<p class="sim-vazio">Escolha quantos meses você ficaria sem depositar.</p>`;
   }
   const meses = state.sim.meses;
   const periodo = meses === 1 ? "1 mês" : `${meses} meses`;
@@ -820,6 +824,9 @@ function renderSim() {
   els.simPausa.classList.toggle("is-hidden", modo !== "pausa");
   $$("#simExtraChips [data-valor]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.valor) === state.sim.extra));
   $$("#simPausaChips [data-meses]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.meses) === state.sim.meses));
+  els.simMesesUnidade.textContent = state.sim.meses === 1 ? "mês" : "meses";
+  els.simMenos.disabled = state.sim.meses <= 0;
+  els.simMais.disabled = state.sim.meses >= SIM_MESES_MAX;
 
   if (!pendentesDe(goal)) {
     els.simResultado.innerHTML = `<p class="sim-vazio">Esta meta já está completa — não há o que simular.</p>`;
@@ -2782,12 +2789,25 @@ els.simExtraChips.addEventListener("click", (event) => {
   els.simExtraValor.value = fmtMoneyBR(state.sim.extra);
   renderSim();
 });
+/* meses de pausa: inteiro entre 0 e 120 (dez anos já passa de
+   qualquer prazo razoável) */
+const SIM_MESES_MAX = 120;
+function definirMeses(valor, { reescrever = true } = {}) {
+  const n = Math.min(SIM_MESES_MAX, Math.max(0, Math.floor(Number(valor) || 0)));
+  state.sim.meses = n;
+  if (reescrever) els.simMeses.value = n ? String(n) : "";
+  renderSim();
+}
 els.simPausaChips.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-meses]");
-  if (!btn) return;
-  state.sim.meses = Number(btn.dataset.meses);
-  renderSim();
+  if (btn) definirMeses(btn.dataset.meses);
 });
+els.simMenos.addEventListener("click", () => definirMeses(state.sim.meses - 1));
+els.simMais.addEventListener("click", () => definirMeses(state.sim.meses + 1));
+/* enquanto digita, não reescreve o campo (apagaria o que a pessoa
+   está digitando); ao sair dele, normaliza */
+els.simMeses.addEventListener("input", () => definirMeses(els.simMeses.value, { reescrever: false }));
+els.simMeses.addEventListener("change", () => definirMeses(els.simMeses.value));
 
 els.planChart.addEventListener("pointermove", chartHover);
 els.planChart.addEventListener("pointerleave", chartLeave);
