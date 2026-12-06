@@ -2939,3 +2939,7 @@ html[data-theme="light"] .pref input:not(:checked)::after { background: #ffffff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+/* ── v59: logo clicável (leva ao Início) ─────────────────── */
+.rail .brand, .topbar .brand { cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.rail .brand:focus-visible, .topbar .brand:focus-visible { outline: 2px solid var(--series-1); outline-offset: 4px; }

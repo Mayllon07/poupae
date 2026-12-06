@@ -33,6 +33,12 @@ Conta.
 
 Atalho de teclado: `Ctrl + K` abre a paleta de comandos.
 
+O app segue os hábitos dos outros apps (lei de Jakob): o **Voltar** do
+celular ou do navegador fecha a janela ou o menu aberto, volta uma etapa no
+assistente e, nas abas, volta para o Início. Só a partir do Início ele sai do
+app. Tocar no logo leva ao Início, `Esc` fecha qualquer janela ou menu, a nova
+meta tem **Cancelar** e o título da aba mostra a tela atual.
+
 ## Conteúdo
 
 | Arquivo | O que é |

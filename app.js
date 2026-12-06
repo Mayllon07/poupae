@@ -590,8 +590,132 @@ function closeConfirm() {
   confirmAction = null;
 }
 
+/* ── padrões que as pessoas já conhecem (lei de Jakob) ────────
+   Quem usa o Poupaê passa o resto do dia em outros apps. Então ele
+   responde como eles: o Voltar do celular/navegador fecha a janela
+   aberta ou volta para a tela anterior (e só sai do app a partir do
+   Início), o logo leva ao Início, todo assistente tem Cancelar e o
+   título da aba diz onde você está. */
+const assistenteVisivel = () => Boolean(state.authed) && !els.setupView.classList.contains("is-hidden");
+const assistenteCancelavel = () => state.editing || (!state.goal && state.goals.length > 0);
+
+function cancelarAssistente() {
+  if (state.editing) {
+    state.editing = false;
+    state.desafioForm = null;
+    state.capaForm = null;
+    render();
+    return;
+  }
+  const volta = state.goals.find((g) => g.id === state.voltarMeta) || state.goals[0];
+  state.desafioForm = null;
+  state.capaForm = null;
+  if (volta) openGoal(volta.id);
+}
+
+function irParaInicio() {
+  if (!state.authed) return;
+  if (assistenteVisivel() && assistenteCancelavel()) return cancelarAssistente();
+  showScreen("dashboard");
+}
+
+/* a camada de cima (diálogo, menu, lista aberta) e como fechá-la */
+function camadaAberta() {
+  if (painelAberto) return () => fecharPainel(true);
+  const dialogos = [
+    [els.confirmBox, closeConfirm],
+    [els.apoioDlg, fecharApoio],
+    [els.capaDlg, fecharCapa],
+    [els.saldoDlg, fecharSaldo],
+    [els.depEdit, closeDepositEditor],
+    [$("#installHelp"), closeInstallHelp],
+    [els.cmdPalette, closeCmd],
+  ];
+  for (const [el, fechar] of dialogos) if (el && !el.classList.contains("is-hidden")) return fechar;
+  if (els.avatarMenu.classList.contains("is-open")) return () => els.avatarMenu.classList.remove("is-open");
+  return null;
+}
+
+/* Um passo para trás. Devolve false quando não há para onde voltar —
+   aí o Voltar segue o curso normal e sai do app. */
+function passoAtras() {
+  const fechar = camadaAberta();
+  if (fechar) { fechar(); return true; }
+  if (!state.authed) return false;
+  if (assistenteVisivel()) {
+    if (state.step > 1) { goToStep(state.step - 1); return true; }
+    if (assistenteCancelavel()) { cancelarAssistente(); return true; }
+    return false;
+  }
+  if (state.screen !== "dashboard") { showScreen("dashboard"); return true; }
+  return false;
+}
+
+const emRaiz = () => {
+  if (camadaAberta()) return false;
+  if (!state.authed) return true;
+  if (assistenteVisivel()) return state.step <= 1 && !assistenteCancelavel();
+  return state.screen === "dashboard";
+};
+
+/* Fora da raiz, o app mantém UMA entrada extra no histórico. O Voltar
+   consome essa entrada (popstate), o app dá um passo para trás e, se
+   ainda não chegou à raiz, repõe a entrada. Ao chegar à raiz por dentro
+   do app (tocando em Início), a entrada sobra e é retirada. */
+let guardaVoltar = false;
+let ignorarPop = false;
+
+function sincronizarVoltar() {
+  if (ignorarPop || !window.history?.pushState) return;
+  const raiz = emRaiz();
+  if (!raiz && !guardaVoltar) {
+    history.pushState({ poupae: "voltar" }, "");
+    guardaVoltar = true;
+  } else if (raiz && guardaVoltar) {
+    guardaVoltar = false;
+    ignorarPop = true;
+    history.back();
+  }
+}
+
+window.addEventListener("popstate", () => {
+  if (ignorarPop) { ignorarPop = false; sincronizarVoltar(); return; }
+  if (!guardaVoltar) return;
+  guardaVoltar = false;
+  passoAtras();
+  sincronizarVoltar();
+});
+
+/* janelas e menus abrem e fecham por todo o código: em vez de chamar a
+   sincronização em cada lugar, observa-se a classe/atributo deles */
+let sincronizando = false;
+const agendarVoltar = () => {
+  if (sincronizando) return;
+  sincronizando = true;
+  queueMicrotask(() => { sincronizando = false; sincronizarVoltar(); });
+};
+const vigiaCamadas = new MutationObserver(agendarVoltar);
+[...document.querySelectorAll(".cmd"), els.avatarMenu].forEach((el) => vigiaCamadas.observe(el, { attributes: true, attributeFilter: ["class"] }));
+document.querySelectorAll("[hidden], .picker-panel").forEach((el) => vigiaCamadas.observe(el, { attributes: true, attributeFilter: ["hidden"] }));
+
+const TITULOS = { dashboard: "Início", goals: "Metas", plan: "Plano", deposits: "Depósitos", awards: "Conquistas", account: "Conta" };
+function pintarTitulo() {
+  let onde = "";
+  if (!state.authed) onde = state.authMode === "register" ? "Criar conta" : "Entrar";
+  else if (assistenteVisivel()) onde = state.editing ? "Editar meta" : "Nova meta";
+  else onde = TITULOS[state.screen] || "";
+  document.title = onde ? `${onde} · Poupaê` : "Poupaê";
+}
+
 /* ── render ──────────────────────────────────────────────── */
+/* título da aba e botão Voltar dependem do que acabou de ser pintado */
 function render() {
+  renderTudo();
+  pintarTitulo();
+  sincronizarVoltar();
+}
+
+function renderTudo() {
   renderAuth();
   if (!state.authed) return;
   renderChrome();
@@ -657,7 +781,7 @@ function renderChrome() {
   els.exampleBtn.classList.toggle("is-hidden", state.editing);
   els.desafios.classList.toggle("is-hidden", state.editing);
   if (setup && !state.editing) renderDesafios();
-  els.cancelEditBtn.classList.toggle("is-hidden", !state.editing);
+  els.cancelEditBtn.classList.toggle("is-hidden", !assistenteCancelavel());
 
   const name = state.user?.name || "";
   els.avatarInitials.textContent = name.trim().charAt(0).toUpperCase() || "P";
@@ -2179,6 +2303,7 @@ function goToStep(step) {
   els.stepNext.classList.toggle("is-hidden", state.step === 3);
   els.submitGoal.classList.toggle("is-hidden", state.step !== 3);
   renderPreview();
+  sincronizarVoltar();
 }
 
 function setDefaultDeadline() {
@@ -2188,6 +2313,7 @@ function setDefaultDeadline() {
 }
 
 function startNewGoal() {
+  if (state.goal) state.voltarMeta = state.goal.id;
   state.goal = null;
   state.editing = false;
   state.screen = "dashboard";
@@ -2536,6 +2662,7 @@ function setAuthMode(mode) {
   els.authConfirm.type = "password";
   els.togglePass.textContent = "Mostrar";
   renderAuth();
+  pintarTitulo();
 }
 
 async function handleAuth(event) {
@@ -3270,7 +3397,17 @@ els.exampleBtn.addEventListener("click", () => {
   toast("Exemplo preenchido. Avance para ver o plano.");
 });
 
-els.cancelEditBtn.addEventListener("click", () => { state.editing = false; state.desafioForm = null; state.capaForm = null; render(); });
+els.cancelEditBtn.addEventListener("click", cancelarAssistente);
+/* logo leva ao Início, como em qualquer site ou app */
+$$(".rail .brand, .topbar .brand").forEach((marca) => {
+  marca.setAttribute("role", "link");
+  marca.setAttribute("tabindex", "0");
+  marca.setAttribute("aria-label", "Poupaê: ir para o Início");
+  marca.addEventListener("click", irParaInicio);
+  marca.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); irParaInicio(); }
+  });
+});
 
 /* v50: olho, preferências, capa e inflação */
 els.olhoBtn.addEventListener("click", () => alternarDiscreto());
@@ -3491,6 +3628,15 @@ document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     els.cmdPalette.classList.contains("is-hidden") ? openCmd() : closeCmd();
+    return;
+  }
+  if (event.key === "Escape" && !els.confirmBox.classList.contains("is-hidden")) {
+    closeConfirm();
+    return;
+  }
+  if (event.key === "Escape" && els.avatarMenu.classList.contains("is-open")) {
+    els.avatarMenu.classList.remove("is-open");
+    els.avatarBtn.focus({ preventScroll: true });
     return;
   }
   if (event.key === "Escape" && !$("#installHelp").classList.contains("is-hidden")) {
