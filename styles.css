@@ -325,7 +325,10 @@ p { margin: 0; }
 
 .brand-text { display: grid; line-height: 1.15; }
 /* o nome é desenho, não texto: a altura manda e a largura acompanha */
-.brand-svg { display: block; height: 20px; width: auto; color: var(--ink); }
+/* fill: currentColor é o que pinta o nome: os caminhos do símbolo
+   #marcaPoupae não têm cor própria, e sem isso o SVG os pinta de preto
+   — o nome sumia no fundo escuro */
+.brand-svg { display: block; height: 20px; width: auto; color: var(--ink); fill: currentColor; }
 .brand-text i {
   font-style: normal;
   font-size: 0.66rem;
