@@ -1139,9 +1139,18 @@ p { margin: 0; }
   gap: 14px;
   padding: 10px 12px 10px 16px;
   border-radius: 999px;
-  transition: transform 420ms var(--ease), opacity 320ms var(--ease);
+  /* só transform: animar opacity num elemento com backdrop-filter faz
+     o Safari apagar e reacender o desfoque no meio do caminho */
+  transform: translate3d(0, 0, 0);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
 }
-.topbar.is-tucked { transform: translateY(-150%); opacity: 0; }
+/* sobe o bastante para a sombra também sair da tela */
+.topbar.is-tucked {
+  transform: translate3d(0, calc(-100% - 64px), 0);
+  transition: transform 380ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+}
 .topbar .brand-sm { display: none; }
 
 .cmd-hint {

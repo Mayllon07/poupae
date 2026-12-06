@@ -3340,11 +3340,47 @@ addEventListener("focusout", () => setTimeout(desfazerDeslocamento, 150));
 window.visualViewport?.addEventListener("resize", () => setTimeout(desfazerDeslocamento, 150));
 addEventListener("orientationchange", () => setTimeout(desfazerDeslocamento, 300));
 
-let lastY = 0;
+/* ── topo que se esconde ao descer ───────────────────────────
+   Antes a barra trocava de estado a cada pixel: um tremor do dedo ou o
+   "quique" do iPhone no fim da página faziam ela piscar. Agora:
+   - só decide uma vez por quadro (rAF);
+   - soma o movimento na mesma direção e só troca depois de uma folga
+     (28px descendo para esconder, 16px subindo para mostrar);
+   - ignora o rebote além do fim da página;
+   - perto do topo, fica sempre visível. */
+const TOPO_SEMPRE = 80;
+const TOPO_ESCONDE = 28;
+const TOPO_MOSTRA = 16;
+let topoY = 0;
+let topoAcum = 0;
+let topoQuadro = 0;
+
+function decidirTopo() {
+  topoQuadro = 0;
+  const sc = els.scroller;
+  const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+  const bruto = sc.scrollTop;
+  const y = Math.min(Math.max(bruto, 0), max);
+  const d = y - topoY;
+  topoY = y;
+
+  if (y < TOPO_SEMPRE) { topoAcum = 0; return pintarTopo(false); }
+  if (bruto > max - 2 || !d) return; // rebote no fim, ou não mexeu
+
+  topoAcum = Math.sign(d) === Math.sign(topoAcum) ? topoAcum + d : d;
+  if (topoAcum > TOPO_ESCONDE) pintarTopo(true);
+  else if (topoAcum < -TOPO_MOSTRA) pintarTopo(false);
+}
+
+function pintarTopo(esconder) {
+  if (els.topbar.classList.contains("is-tucked") === esconder) return;
+  /* com algo aberto no topo (menu da conta), não esconde */
+  if (esconder && els.avatarMenu.classList.contains("is-open")) return;
+  els.topbar.classList.toggle("is-tucked", esconder);
+}
+
 els.scroller.addEventListener("scroll", () => {
-  const y = els.scroller.scrollTop;
-  els.topbar.classList.toggle("is-tucked", y > lastY && y > 90);
-  lastY = y;
+  if (!topoQuadro) topoQuadro = requestAnimationFrame(decidirTopo);
 }, { passive: true });
 
 let resizeTimer;
