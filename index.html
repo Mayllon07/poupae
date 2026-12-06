@@ -6,10 +6,22 @@
     <!-- sem media: o JS sincroniza com o tema escolhido DENTRO do app.
          Com media, a barra de status seguiria o tema do sistema e ficaria
          escura mesmo com o app no modo claro. -->
-    <meta id="themeColor" name="theme-color" content="#050d0a" />
-    <!-- app só escuro: avisa cedo, para o navegador não tentar
-         reinterpretar as cores por conta própria -->
-    <meta name="color-scheme" content="only dark" />
+    <meta id="themeColor" name="theme-color" content="#000000" />
+    <!-- avisa cedo qual tema é, para o navegador não reinterpretar as
+         cores por conta própria ("only" recusa o escurecimento forçado) -->
+    <meta id="colorScheme" name="color-scheme" content="only dark" />
+    <!-- tema antes da primeira pintura: sem isto o app piscaria escuro
+         antes de ficar claro. Mesma regra de aplicarTema() no app.js. -->
+    <script>
+      (function () {
+        var tema = "escuro";
+        try { tema = JSON.parse(localStorage.getItem("poupae:prefs:v1") || "{}").tema || "escuro"; } catch (e) {}
+        var claro = tema === "claro" || (tema === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+        document.documentElement.setAttribute("data-theme", claro ? "light" : "dark");
+        document.getElementById("colorScheme").setAttribute("content", claro ? "only light" : "only dark");
+        document.getElementById("themeColor").setAttribute("content", claro ? "#f4f8f6" : "#000000");
+      })();
+    </script>
     <title>Poupaê — sua rota até a meta</title>
     <meta name="description" content="Transforme um valor distante numa rota de pequenos depósitos: plano calculado, marcos visuais e conquistas." />
 
@@ -169,7 +181,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v52</span>
+          <span class="app-version">v53</span>
         </p>
       </section>
     </main>
@@ -729,7 +741,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v52</span>
+              <span class="app-version">Poupaê v53</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">
@@ -771,6 +783,15 @@
 
             <article class="prefs glass">
               <h3>Preferências deste aparelho</h3>
+              <div class="pref-tema">
+                <span><b>Tema</b><small>Automático segue o claro ou escuro do celular.</small></span>
+                <div class="segmented" id="prefTema" role="radiogroup" aria-label="Tema">
+                  <button data-tema="escuro" type="button" role="radio" aria-checked="true" class="is-active">Escuro</button>
+                  <button data-tema="claro" type="button" role="radio" aria-checked="false">Claro</button>
+                  <button data-tema="auto" type="button" role="radio" aria-checked="false">Automático</button>
+                  <span class="seg-glider" aria-hidden="true"></span>
+                </div>
+              </div>
               <label class="pref">
                 <span><b>Esconder valores</b><small>Mostra "R$ •••" no lugar dos valores. Também pelo olho no topo.</small></span>
                 <input id="prefDiscreto" type="checkbox" role="switch" />

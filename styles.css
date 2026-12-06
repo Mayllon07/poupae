@@ -62,17 +62,64 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
+/* ── temas ───────────────────────────────────────────────
+   O tema vem em <html data-theme>, posto por um script no <head>
+   ANTES da pintura (sem piscar o tema errado). Escuro = fundo preto.
+   O claro declara "only light": é a recusa padronizada ao
+   escurecimento forçado do Chrome no Android, que antes pintava o
+   modo claro de escuro por cima. */
+html[data-theme="dark"] {
+  --page: #000000;
+  --page-2: #020504;
+}
+
+html[data-theme="light"] {
+  color-scheme: only light;
+
+  --page: #f4f8f6;
+  --page-2: #eef4f1;
+  --surface-1: #ffffff;
+  --glass: rgba(255, 255, 255, 0.82);
+  --glass-soft: rgba(255, 255, 255, 0.64);
+  --glass-brd: rgba(9, 32, 23, 0.1);
+  --glass-hi: rgba(255, 255, 255, 0.95);
+
+  --ink: #07130e;
+  --ink-2: #44594f;
+  --ink-3: #697f75;
+  --line: rgba(9, 32, 23, 0.1);
+  --grid-line: rgba(9, 32, 23, 0.04);
+
+  --series-1: #0f9d6e;
+  --series-1-soft: #14b981;
+  --series-1-deep: #076a49;
+  --series-2: #6d4aff;
+  --series-2-soft: #8b6dff;
+
+  /* validadas p/ a superfície clara (contraste >= 3:1) */
+  --viz-1: #0f9d6e;
+  --viz-2: #6d4aff;
+
+  --warn: #b7791f;
+  --gold: #a97c22;
+
+  --shadow: 0 30px 80px rgba(11, 46, 33, 0.14);
+  --shadow-sm: 0 12px 34px rgba(11, 46, 33, 0.09);
+  --glow: 0 0 0 1px rgba(15, 157, 110, 0.24);
+}
+
 /* Os navegadores que escurecem à força (Samsung Internet, Tema escuro
    automático do Android) decidem se o site "já tem modo escuro" procurando
-   regras prefers-color-scheme. Este bloco existe como esse sinal — os
-   valores são idênticos aos do :root, nada muda visualmente. */
+   regras prefers-color-scheme. Este bloco existe como esse sinal. */
 @media (prefers-color-scheme: dark) {
   :root { color-scheme: only dark; }
-  body { background-color: #050d0a; color: #eaf5ef; }
+  body { background-color: #000000; color: #eaf5ef; }
 }
+html[data-theme="light"] body { background-color: var(--page); color: var(--ink); }
 
 /* SVG inline também é alvo do escurecimento forçado */
 svg { color-scheme: only dark; }
+html[data-theme="light"] svg { color-scheme: only light; }
 
 * { box-sizing: border-box; }
 *::selection { background: color-mix(in srgb, var(--series-1) 32%, transparent); color: var(--ink); }
@@ -135,6 +182,13 @@ html, body {
      próximo gesto, e a tela parecia travada até soltar e tentar de novo */
   overscroll-behavior: none;
 }
+/* #scroller é 30px mais largo que a tela (é assim que a barra some), e
+   "hidden" ainda deixa o body ser rolado por código: um foco ou um
+   scrollIntoView empurrava a tela inteira 30px para a esquerda. "clip"
+   corta sem criar área rolável nenhuma. */
+@supports (overflow: clip) {
+  body { overflow: clip; }
+}
 
 /* overflow-y: scroll, e não auto. No Safari do iPhone, uma área com
    "auto" que nasce sem nada para rolar (a tela de entrada, ou durante
@@ -178,8 +232,17 @@ html, body {
 
 .bg-glow {
   overflow: hidden;
-  background: linear-gradient(180deg, var(--page), var(--page-2));
+  /* fundo liso: só um brilho fraco da marca no alto, longe dos números */
+  background:
+    radial-gradient(85% 30% at 12% -6%, color-mix(in srgb, var(--series-1) 14%, transparent), transparent 72%),
+    radial-gradient(70% 26% at 100% -2%, color-mix(in srgb, var(--series-2) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--page), var(--page-2));
 }
+/* as bolhas animadas e a grade saíram: gastavam bateria e passavam
+   por trás dos números */
+.bg-glow .blob, .bg-grid { display: none; }
+/* "overlay" sobre fundo claro acinzenta a tela inteira: quase desligado */
+html[data-theme="light"] .bg-grain { opacity: 0.05; mix-blend-mode: multiply; }
 
 .blob {
   position: absolute;
@@ -575,6 +638,10 @@ p { margin: 0; }
   background: #0f1f1a;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
   animation: pickerIn 200ms var(--ease-pop);
+}
+html[data-theme="light"] .picker-panel {
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(11, 46, 33, 0.18);
 }
 @keyframes pickerIn { from { opacity: 0; transform: translateY(-8px); } }
 .picker-panel[hidden] { display: none; }
@@ -2608,6 +2675,20 @@ button.capa-selo:hover { transform: scale(1.06) rotate(-3deg); border-color: var
   .olho { width: 36px; height: 36px; }
   .capa-selo-g { width: 56px; height: 56px; }
 }
+
+/* ── ajustes do tema claro ─────────────────────────────────
+   O que tinha cor fixa pensada para o fundo escuro. */
+html[data-theme="light"] .sync[data-estado="erro"],
+html[data-theme="light"] .sim-num.is-ruim strong { color: var(--crit); }
+html[data-theme="light"] button.capa-selo::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2307130e' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16z'/%3E%3C/svg%3E");
+}
+html[data-theme="light"] .pref input:not(:checked)::after { background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+
+/* escolha do tema em Preferências */
+.pref-tema { display: grid; gap: 10px; padding: 12px 0 6px; border-top: 1px solid var(--glass-brd); }
+.pref-tema > span { display: grid; gap: 2px; }
+.pref-tema .segmented { justify-self: start; }
 
 /* ── campos no Safari do iPhone ──────────────────────────────
    O Safari amplia a tela ao focar um campo com letra menor que 16px

@@ -334,7 +334,7 @@ const state = {
    não da conta: em casa você quer ver, no ônibus não. Por isso fica no
    localStorage e não vai para a nuvem. */
 const PREFS_KEY = "poupae:prefs:v1";
-const PREFS_PADRAO = { discreto: false, falas: true, inflaTaxa: INFLACAO_PADRAO };
+const PREFS_PADRAO = { discreto: false, falas: true, inflaTaxa: INFLACAO_PADRAO, tema: "escuro" };
 const prefs = (() => {
   try {
     return { ...PREFS_PADRAO, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
@@ -344,6 +344,41 @@ const prefs = (() => {
 })();
 function salvarPrefs() {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* sem espaço: vale só nesta sessão */ }
+}
+
+/* ── tema ────────────────────────────────────────────────────
+   O script do <head> já aplicou o tema antes da pintura; aqui ficam a
+   troca pela tela de Preferências e o "Automático", que acompanha o
+   sistema ao vivo. */
+const TEMAS = ["escuro", "claro", "auto"];
+const sistemaClaro = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : null;
+const temaClaro = () => prefs.tema === "claro" || (prefs.tema === "auto" && Boolean(sistemaClaro?.matches));
+
+function aplicarTema() {
+  if (!TEMAS.includes(prefs.tema)) prefs.tema = "escuro";
+  const claro = temaClaro();
+  document.documentElement.dataset.theme = claro ? "light" : "dark";
+  document.getElementById("colorScheme")?.setAttribute("content", claro ? "only light" : "only dark");
+  document.getElementById("themeColor")?.setAttribute("content", claro ? "#f4f8f6" : "#000000");
+}
+aplicarTema();
+sistemaClaro?.addEventListener?.("change", () => { if (prefs.tema === "auto") { aplicarTema(); if (state.goal && state.authed) renderChart(); } });
+
+function escolherTema(tema) {
+  prefs.tema = TEMAS.includes(tema) ? tema : "escuro";
+  salvarPrefs();
+  aplicarTema();
+  render();
+}
+
+function pintarTema() {
+  $$("#prefTema [data-tema]").forEach((b) => {
+    const on = b.dataset.tema === prefs.tema;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  // o destaque só tem tamanho com a tela visível
+  if (state.screen === "account") moverSegmento($("#prefTema"), $("#prefTema .is-active"));
 }
 
 const OCULTO = "R$ •••";
@@ -447,7 +482,8 @@ function burstConfetti() {
   cvs.style.width = `${innerWidth}px`;
   cvs.style.height = `${innerHeight}px`;
 
-  const colors = ["#34d399", "#6ee7b7", "#a78bfa", "#e2c178", "#ffffff"];
+  // no claro o branco sumiria: troca por um verde escuro
+  const colors = ["#34d399", "#6ee7b7", "#a78bfa", "#e2c178", temaClaro() ? "#0f9d6e" : "#ffffff"];
   const pieces = Array.from({ length: 110 }, () => ({
     x: innerWidth / 2 * dpr,
     y: innerHeight * 0.42 * dpr,
@@ -971,6 +1007,7 @@ function pintarOlho() {
   document.body.classList.toggle("is-discreto", on);
   els.prefDiscreto.checked = on;
   els.prefFalas.checked = Boolean(prefs.falas);
+  pintarTema();
 }
 
 function alternarDiscreto(valor = !discreto()) {
@@ -2978,6 +3015,9 @@ function cmdActions() {
     { label: "Concluir próximo depósito", hint: "Ação", run: payNext },
     { label: "Recalcular plano", hint: "Ação", run: recalculate },
     { label: discreto() ? "Mostrar valores" : "Esconder valores", hint: "Ação", run: () => alternarDiscreto() },
+    { label: "Tema escuro", hint: "Tema", run: () => escolherTema("escuro") },
+    { label: "Tema claro", hint: "Tema", run: () => escolherTema("claro") },
+    { label: "Tema automático (do sistema)", hint: "Tema", run: () => escolherTema("auto") },
     { label: "Personalizar meta (capa e lugar)", hint: "Ação", run: () => abrirCapa() },
     { label: "Corrigir meta pela inflação", hint: "Ação", run: () => { showScreen("plan"); els.inflaCard.scrollIntoView({ behavior: "smooth", block: "center" }); } },
     { label: "Instalar aplicativo", hint: "Ação", run: promptInstall },
@@ -3100,6 +3140,10 @@ els.cancelEditBtn.addEventListener("click", () => { state.editing = false; state
 
 /* v50: olho, preferências, capa e inflação */
 els.olhoBtn.addEventListener("click", () => alternarDiscreto());
+$("#prefTema").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tema]");
+  if (b) escolherTema(b.dataset.tema);
+});
 els.prefDiscreto.addEventListener("change", (e) => alternarDiscreto(e.target.checked));
 els.prefFalas.addEventListener("change", (e) => {
   prefs.falas = e.target.checked;
@@ -3333,10 +3377,14 @@ function desfazerDeslocamento() {
   const campo = document.activeElement;
   if (campo && campo.matches?.("input, textarea, select, [contenteditable]")) return;
   if (scrollX || scrollY) scrollTo(0, 0);
-  if (document.body.scrollTop) document.body.scrollTop = 0;
+  if (document.body.scrollTop || document.body.scrollLeft) document.body.scrollTo(0, 0);
   if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
 }
 addEventListener("focusout", () => setTimeout(desfazerDeslocamento, 150));
+/* navegador sem overflow: clip — o body nunca pode ficar rolado */
+document.body.addEventListener("scroll", () => {
+  if (document.body.scrollLeft || document.body.scrollTop) document.body.scrollTo(0, 0);
+}, { passive: true });
 window.visualViewport?.addEventListener("resize", () => setTimeout(desfazerDeslocamento, 150));
 addEventListener("orientationchange", () => setTimeout(desfazerDeslocamento, 300));
 
@@ -3389,6 +3437,8 @@ addEventListener("resize", () => {
   resizeTimer = setTimeout(() => {
     moveGlider();
     moverSegmento(els.simModo, els.simModo.querySelector(".is-active"));
+    if (state.screen === "account") pintarTema();
+    if (state.screen === "deposits") moverSegmento(els.depositFilter, els.depositFilter.querySelector(".is-active"));
     if (state.goal && state.authed) renderChart();
   }, 180);
 });

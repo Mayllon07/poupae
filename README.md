@@ -22,7 +22,8 @@ No ar em <https://mayllon07.github.io/poupae/>
   simulador "E se...?" (depositar a mais ou pausar, sem mexer no plano)
 - **Depósitos** — agenda completa, com busca e filtros
 - **Conquistas** — nível e experiência (XP) e os marcos liberados na jornada
-- **Conta** — dados de acesso e preferências do aparelho
+- **Conta** — dados de acesso e preferências do aparelho (tema escuro, claro
+  ou automático; esconder valores; tom das mensagens)
 
 Na criação da meta há desafios prontos: 52 semanas, 100 envelopes (valores
 sorteados) e 30 dias sem gastar. O olho no topo esconde todos os valores
