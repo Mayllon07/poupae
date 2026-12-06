@@ -266,6 +266,15 @@
         checaQue("depósito sem id ganha um", !!limpa.deposits[0].id);
         checaQue("valor negativo em guardado vira zero",
           sanitizeGoal({ name: "n", targetAmount: 100, currentAmount: -50, deposits: [] }).currentAmount === 0);
+        checa("saldo ajustado para baixo sobrevive ao backup",
+          sanitizeGoal({ name: "n", targetAmount: 1000, currentAmount: -50, deposits: [
+            { amount: 100, paid: true, paidAt: "2026-01-01", paidAmount: 100 },
+            { amount: 100, paid: false },
+          ] }).currentAmount, -50);
+        checa("mas o guardado nunca fica abaixo de zero",
+          sanitizeGoal({ name: "n", targetAmount: 1000, currentAmount: -500, deposits: [
+            { amount: 100, paid: true, paidAt: "2026-01-01", paidAmount: 100 },
+          ] }).currentAmount, -100);
 
         /* ── simulador ── */
         // 12 depósitos mensais de R$ 100, de jan/2026 a dez/2026

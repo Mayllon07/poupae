@@ -2875,6 +2875,21 @@ document.addEventListener("keydown", (event) => {
 });
 
 /* topo que recolhe ao rolar — quem rola agora é #scroller, não a janela */
+/* Com o teclado aberto, o Safari do iPhone rola a janela inteira para
+   mostrar o campo — mesmo com overflow: hidden no body — e às vezes não
+   desfaz ao fechar o teclado. A tela fica deslocada e a rolagem parece
+   travada. Quem rola é #scroller; a janela tem de ficar sempre em 0. */
+function desfazerDeslocamento() {
+  const campo = document.activeElement;
+  if (campo && campo.matches?.("input, textarea, select, [contenteditable]")) return;
+  if (scrollX || scrollY) scrollTo(0, 0);
+  if (document.body.scrollTop) document.body.scrollTop = 0;
+  if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+}
+addEventListener("focusout", () => setTimeout(desfazerDeslocamento, 150));
+window.visualViewport?.addEventListener("resize", () => setTimeout(desfazerDeslocamento, 150));
+addEventListener("orientationchange", () => setTimeout(desfazerDeslocamento, 300));
+
 let lastY = 0;
 els.scroller.addEventListener("scroll", () => {
   const y = els.scroller.scrollTop;

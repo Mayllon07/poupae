@@ -131,16 +131,25 @@ html {
 html, body {
   height: 100%;
   overflow: hidden;
+  /* sem o "elástico" do documento: no Safari do iPhone ele roubava o
+     próximo gesto, e a tela parecia travada até soltar e tentar de novo */
+  overscroll-behavior: none;
 }
 
+/* overflow-y: scroll, e não auto. No Safari do iPhone, uma área com
+   "auto" que nasce sem nada para rolar (a tela de entrada, ou durante
+   a abertura, quando #scroller fica invisível) às vezes não passa a
+   rolar quando o conteúdo cresce — a tela trava até algo forçar um novo
+   layout. Com "scroll" ela é sempre uma área de rolagem. A barra segue
+   escondida pela geometria abaixo. O -webkit-overflow-scrolling saiu:
+   está obsoleto desde o iOS 13 e era um dos gatilhos desse defeito. */
 #scroller {
   height: 100%;
-  overflow-y: auto;
+  overflow-y: scroll;
   overflow-x: hidden;
   margin-right: -30px;
   padding-right: 30px;
   overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
 
   /* onde o navegador aceita, esconde direto */
   scrollbar-width: none;

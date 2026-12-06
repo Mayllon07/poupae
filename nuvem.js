@@ -122,9 +122,11 @@ window.Nuvem = (() => {
   /* o que a nuvem tem de cada meta, para só enviar o que mudou */
   let enviado = new Map();
 
+  /* uma meta corrompida na nuvem quebraria o app em todos os
+     aparelhos da conta; passa pela mesma higienização da importação */
   const lerMeta = (snap) => {
     try {
-      return JSON.parse(snap.data().dados);
+      return sanitizeGoal(JSON.parse(snap.data().dados));
     } catch {
       return null;
     }

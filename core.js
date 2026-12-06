@@ -396,18 +396,25 @@ function sanitizeGoal(g) {
   if (!g || typeof g !== "object" || !Array.isArray(g.deposits)) return null;
   const target = money(g.targetAmount);
   if (!target || target <= 0) return null;
+  const deposits = g.deposits.map(sanitizeDeposit);
+  /* O valor inicial pode ser negativo: o "Ajustar saldo" faz isso quando
+     a pessoa tinha menos do que o plano supunha. O que não pode é o
+     guardado (inicial + concluídos) ficar abaixo de zero. Zerar todo
+     negativo, como antes, mudava o saldo de quem restaurava um backup. */
+  const pago = deposits.filter((d) => d.paid).reduce((s, d) => s + (d.paidAmount || d.amount), 0);
+  const inicial = money(g.currentAmount) || 0;
   return {
     id: String(g.id || createId()),
     createdAt: String(g.createdAt || new Date().toISOString()),
     name: String(g.name || "Meta importada"),
     targetAmount: target,
-    currentAmount: Math.max(0, money(g.currentAmount) || 0),
+    currentAmount: Math.max(money(-pago), inicial),
     deadline: String(g.deadline || todayISO()).slice(0, 10),
     frequency: ["daily", "weekly", "monthly"].includes(g.frequency) ? g.frequency : "weekly",
     strategy: ["fixed", "progressive", "flexible"].includes(g.strategy) ? g.strategy : "fixed",
     monthlyCapacity: Math.max(0, money(g.monthlyCapacity) || 0),
     reason: REASONS[g.reason] ? g.reason : "reserva",
     history: Array.isArray(g.history) ? g.history : [],
-    deposits: g.deposits.map(sanitizeDeposit),
+    deposits,
   };
 }
