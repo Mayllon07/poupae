@@ -100,6 +100,9 @@ body {
    senão não dá para editar nem posicionar o cursor.        */
 html {
   -webkit-tap-highlight-color: transparent;
+  /* tira o zoom de dois toques do Safari (tocar rápido no + do
+     simulador ampliava a tela) sem bloquear o zoom de pinça */
+  touch-action: manipulation;
 }
 
 @media (pointer: coarse) {
@@ -2329,4 +2332,21 @@ body.is-fechando-abertura .boot {
     transition-duration: 0.01ms !important;
   }
   .reveal { opacity: 1; transform: none; }
+}
+
+/* ── campos no Safari do iPhone ──────────────────────────────
+   O Safari amplia a tela ao focar um campo com letra menor que 16px
+   e não desfaz o zoom ao sair. Na tela de toque, todo campo de texto
+   fica com 16px. Fica no fim do arquivo para vencer as regras de
+   tamanho acima. Não use maximum-scale no viewport para isso: no
+   Android ele também bloqueia o zoom de pinça. */
+@media (pointer: coarse) {
+  .field > input,
+  .field > select,
+  .field-inline > input,
+  .caixa input,
+  .cmd-box > input,
+  .picker-nativo {
+    font-size: 16px;
+  }
 }
