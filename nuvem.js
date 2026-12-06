@@ -22,7 +22,14 @@
    (Configurações do projeto → Seus apps → app da Web).
    Esses valores não são segredo: quem protege os dados são as
    regras do Firestore (veja o README). */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAB5NSYT3mJqI5ywU1f3BK5Z62vMs4FPEQ",
+  authDomain: "poupae-c7b39.firebaseapp.com",
+  projectId: "poupae-c7b39",
+  storageBucket: "poupae-c7b39.firebasestorage.app",
+  messagingSenderId: "22754733609",
+  appId: "1:22754733609:web:2874e018710602f7c17638",
+};
 
 const FIREBASE_VERSAO = "13.3.0";
 
@@ -31,9 +38,9 @@ window.Nuvem = (() => {
      Firebase — é como os testes rodam sem tocar no projeto real */
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
   const emulador = local && new URLSearchParams(location.search).has("emulador");
-  const config = FIREBASE_CONFIG || (emulador
+  const config = emulador
     ? { apiKey: "demo-chave", authDomain: "localhost", projectId: "demo-poupae", appId: "demo" }
-    : null);
+    : FIREBASE_CONFIG;
 
   const ativa = Boolean(config);
   let sdk = null;

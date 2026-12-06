@@ -2925,6 +2925,7 @@ function applyLaunchScreen() {
 function ligarNuvem() {
   if (!Nuvem.ativa) return;
   els.googleBtn.classList.remove("is-hidden");
+  $("#pontoDados").innerHTML = "<span>03</span> Salvo na sua conta, em qualquer aparelho";
   els.fotoNota.textContent = "A foto fica salva na sua conta.";
   els.backupTexto.textContent = "Suas metas ficam salvas na sua conta. Exporte um arquivo se quiser uma cópia guardada à parte.";
 
