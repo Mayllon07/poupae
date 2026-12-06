@@ -22,8 +22,9 @@ No ar em <https://mayllon07.github.io/poupae/>
   simulador "E se...?" (depositar a mais ou pausar, sem mexer no plano)
 - **Depósitos** — agenda completa, com busca e filtros
 - **Conquistas** — nível e experiência (XP) e os marcos liberados na jornada
-- **Conta** — dados de acesso e preferências do aparelho (tema escuro, claro
-  ou automático; esconder valores; tom das mensagens)
+- **Conta** — dados de acesso, preferências do aparelho (tema escuro, claro
+  ou automático; esconder valores; tom das mensagens), o cartão **Apoie o
+  Poupaê** (Pix) e os links da política de privacidade
 
 Na criação da meta há desafios prontos: 52 semanas, 100 envelopes (valores
 sorteados) e 30 dias sem gastar. O olho no topo esconde todos os valores
@@ -41,6 +42,11 @@ Atalho de teclado: `Ctrl + K` abre a paleta de comandos.
 | `core.js` | Cálculo do plano — lógica pura, sem DOM |
 | `app.js` | Interface, render e motor de animação |
 | `nuvem.js` | Contas e sincronização com o Firebase (e onde fica o `firebaseConfig`) |
+| `config.js` | Seus dados como dono do app: chave Pix do apoio, responsável e contato da política |
+| `privacidade.html` | Política de privacidade (LGPD), com a seção de exclusão de conta |
+| `vendor/qrcode.js` | Gerador de QR Code (MIT, Kazuhiko Arase), baixado só ao abrir o Pix |
+| `loja/` | Capturas de tela e imagem de destaque para a Play Store |
+| `PLAY-STORE.md` | Passo a passo e textos prontos para publicar na Play Store |
 | `testes.html` | Suíte de testes do `core.js` |
 | `manifest.webmanifest` | Torna o app instalável (nome, ícones, atalhos) |
 | `sw.js` | Service worker — cache offline |
@@ -53,11 +59,23 @@ quanto numa subpasta (`https://usuario.github.io/poupae/`).
 
 ## Tema
 
-O app é **só escuro**. O `color-scheme: only dark` e a meta `color-scheme` não
-são decoração: sem eles, o Tema escuro automático do Chrome no Android
-reinterpreta as cores por conta própria. Se um dia voltar o tema claro, esses
-dois precisam declarar `only light` no modo claro — declarar apenas `light`
-sinaliza "página só clara" e faz o sistema escurecer tudo por cima.
+Escuro (fundo preto, o padrão), claro ou automático, escolhido em **Conta →
+Preferências**. O script no `<head>` aplica o tema antes da primeira pintura e
+ajusta as metas `color-scheme` e `theme-color`. O `only` em `only dark` /
+`only light` não é decoração: sem ele, o Tema escuro automático do Chrome no
+Android reinterpreta as cores do modo claro por conta própria.
+
+## Apoio por Pix
+
+O cartão **Apoie o Poupaê** (em Conta) gera um Pix Copia e Cola com QR Code,
+no padrão BR Code do Banco Central. O dinheiro cai direto na sua chave, sem
+intermediário e sem taxa. Para ligar, preencha `pix.chave`, `pix.nome` e
+`pix.cidade` em `config.js`. Com a chave vazia, o cartão fica escondido.
+`apoioLink` (opcional) mostra o botão "Apoiar todo mês" para um link do
+Apoia.se, Catarse ou similar.
+
+O `config.js` é público, como todo o site. Uma chave Pix aleatória não expõe
+CPF, telefone nem e-mail.
 
 ## Publicar
 
@@ -114,7 +132,7 @@ Em alguns aparelhos (Xiaomi/MIUI principalmente) aparece um aviso de segurança
 na instalação. Ele vem da camada do fabricante, que reage a **qualquer** pacote
 instalado fora da Play Store — não há nada no código que o evite. É só escolher
 continuar. A única forma de eliminá-lo em todos os aparelhos seria publicar na
-Play Store como TWA.
+Play Store como TWA — o passo a passo está em `PLAY-STORE.md`.
 
 ## Atualizar depois de publicado
 

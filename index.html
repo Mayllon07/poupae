@@ -164,6 +164,7 @@
 
           <button id="authSubmit" class="btn-entrar" type="submit">Entrar</button>
         </form>
+        <p class="auth-aceite">Ao continuar, você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>.</p>
 
         <div class="ou"><span>ou</span></div>
 
@@ -181,7 +182,7 @@
         <p class="form-note">
           <span id="authSwapText">Não tem conta?</span>
           <button id="authSwapBtn" class="link" type="button">Criar agora</button>
-          <span class="app-version">v53</span>
+          <span class="app-version">v54</span>
         </p>
       </section>
     </main>
@@ -741,7 +742,7 @@
                 <p class="eyebrow">Conta</p>
                 <h2 class="display-sm">Dados de acesso</h2>
               </div>
-              <span class="app-version">Poupaê v53</span>
+              <span class="app-version">Poupaê v54</span>
             </div>
             <form id="accountForm" class="account glass">
               <div class="foto-linha">
@@ -815,6 +816,28 @@
               <p id="notifStatus" class="muted backup-note"></p>
               <button id="notifBtn" class="btn btn-ghost" type="button">Ativar lembretes de depósito</button>
             </article>
+            <article id="apoioCard" class="apoio glass is-hidden">
+              <div class="apoio-topo">
+                <span class="apoio-emoji" aria-hidden="true">💚</span>
+                <div>
+                  <h3>Apoie o Poupaê</h3>
+                  <p class="muted">O app é gratuito, sem anúncios e não vende seus dados. Se ele te ajuda a guardar dinheiro, um Pix de qualquer valor ajuda a mantê-lo assim.</p>
+                </div>
+              </div>
+              <div id="apoioValores" class="apoio-valores">
+                <button type="button" data-apoio="5">R$ 5</button>
+                <button type="button" data-apoio="10">R$ 10</button>
+                <button type="button" data-apoio="20">R$ 20</button>
+                <button type="button" data-apoio="0">Outro valor</button>
+              </div>
+              <a id="apoioMensal" class="btn btn-ghost is-hidden" href="#" target="_blank" rel="noopener">Apoiar todo mês</a>
+            </article>
+
+            <p class="legal-links">
+              <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>
+              <span aria-hidden="true">·</span>
+              <a href="privacidade.html#excluir" target="_blank" rel="noopener">Como excluir sua conta</a>
+            </p>
           </section>
         </div>
 
@@ -905,6 +928,27 @@
       </div>
     </div>
 
+    <div id="apoioDlg" class="cmd is-hidden" role="dialog" aria-modal="true" aria-labelledby="apoioTitulo">
+      <div class="cmd-box glass install-help apoio-box">
+        <h2 id="apoioTitulo">Pix para o Poupaê</h2>
+        <p id="apoioSub" class="muted"></p>
+        <div id="apoioQr" class="apoio-qr" aria-label="QR Code do Pix"></div>
+        <label class="field">
+          <textarea id="apoioCodigo" rows="3" readonly placeholder=" "></textarea>
+          <span>Pix Copia e Cola</span>
+        </label>
+        <button id="apoioCopiar" class="btn btn-primary btn-block" type="button"><span>Copiar código Pix</span></button>
+        <ol class="apoio-passos">
+          <li>Abra o app do seu banco e entre em <b>Pix</b>.</li>
+          <li>Escolha <b>Pix Copia e Cola</b> (ou <b>Ler QR Code</b>, se estiver no computador).</li>
+          <li>Cole o código, <span id="apoioPassoValor">confira o valor</span> e confirme.</li>
+        </ol>
+        <p id="apoioRecebedor" class="apoio-recebedor"></p>
+        <p class="apoio-qr-legenda">Pagando por outro aparelho? Leia este QR Code no app do banco.</p>
+        <button id="apoioFechar" class="btn btn-ghost btn-block" type="button"><span>Fechar</span></button>
+      </div>
+    </div>
+
     <div id="capaDlg" class="cmd is-hidden" role="dialog" aria-modal="true" aria-labelledby="capaTitulo">
       <div class="cmd-box glass install-help capa-box">
         <h2 id="capaTitulo">Capa da meta</h2>
@@ -952,6 +996,7 @@
       </div>
     </div>
 
+    <script src="config.js"></script>
     <script src="core.js"></script>
     <script src="nuvem.js"></script>
     <script src="app.js"></script>

@@ -441,6 +441,23 @@
           checa("conquistas sem meta ficam bloqueadas", conquistasDe(null).filter((c) => c.ok).length, 0);
         })();
 
+        grupo("Pix copia e cola — apoio");
+        (() => {
+          // exemplo oficial do manual do BR Code (Banco Central)
+          const oficial = "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D";
+          checa("CRC16 bate com o exemplo do Banco Central", crc16Pix(oficial.slice(0, -4)), "1D3D");
+          const p = pixCopiaECola({ chave: "123e4567-e12b-12d1-a456-426655440000", nome: "Fulano de Tal", cidade: "Brasília" });
+          checa("código sem valor: estrutura do exemplo, nome em maiúsculas", p.slice(0, -4), oficial.slice(0, -4).replace("Fulano de Tal", "FULANO DE TAL"));
+          checa("termina com CRC válido do próprio corpo", p.slice(-4), crc16Pix(p.slice(0, -4)));
+          const v = pixCopiaECola({ chave: "+5511999998888", nome: "Ana", cidade: "São Paulo", valor: 10 });
+          checa("valor vai no campo 54 com duas casas", v.includes("540510.00"), true);
+          checa("cidade sem acento", v.includes("6009SAO PAULO"), true);
+          const longo = pixCopiaECola({ chave: "x@y.com", nome: "Maria Aparecida dos Santos Oliveira", cidade: "Santa Bárbara d'Oeste" });
+          checa("nome cortado em 25 e cidade em 15", [longo.includes("5925MARIA APARECIDA DOS SANTO60"), longo.includes("6015SANTA BARBARA D62")], [true, true]);
+          checa("sem chave não gera código", pixCopiaECola({ chave: " ", nome: "A" }), null);
+          checa("valor zero ou inválido fica fora", [pixCopiaECola({ chave: "a@b.c", valor: 0 }), pixCopiaECola({ chave: "a@b.c", valor: "abc" })], [pixCopiaECola({ chave: "a@b.c" }), pixCopiaECola({ chave: "a@b.c" })]);
+        })();
+
         desenhar();
       }
 

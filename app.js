@@ -234,6 +234,19 @@ const els = {
   capaSave: $("#capaSave"),
   lugaresSugeridos: $("#lugaresSugeridos"),
 
+  /* v54: apoio por Pix */
+  apoioCard: $("#apoioCard"),
+  apoioValores: $("#apoioValores"),
+  apoioMensal: $("#apoioMensal"),
+  apoioDlg: $("#apoioDlg"),
+  apoioSub: $("#apoioSub"),
+  apoioQr: $("#apoioQr"),
+  apoioCodigo: $("#apoioCodigo"),
+  apoioCopiar: $("#apoioCopiar"),
+  apoioPassoValor: $("#apoioPassoValor"),
+  apoioRecebedor: $("#apoioRecebedor"),
+  apoioFechar: $("#apoioFechar"),
+
   scroller: $("#scroller"),
   toast: $("#toast"),
   toastText: $("#toastText"),
@@ -1017,6 +1030,85 @@ function alternarDiscreto(valor = !discreto()) {
   toast(prefs.discreto ? "Valores escondidos neste aparelho." : "Valores à mostra.");
 }
 
+/* ── apoio por Pix ──────────────────────────────────────────
+   Os dados do recebedor vêm do config.js. Sem chave nem link, o
+   cartão some — o app segue igual para quem não configurou. */
+const CONFIG = window.POUPAE_CONFIG || {};
+const pixDoApoio = (valor) => pixCopiaECola({ ...(CONFIG.pix || {}), valor, mensagem: "Apoio ao Poupae" });
+const linkSeguro = (url) => (/^https:\/\//i.test(String(url || "").trim()) ? String(url).trim() : "");
+
+function renderApoio() {
+  const temPix = Boolean(pixDoApoio());
+  const mensal = linkSeguro(CONFIG.apoioLink);
+  els.apoioCard.classList.toggle("is-hidden", !temPix && !mensal);
+  els.apoioValores.classList.toggle("is-hidden", !temPix);
+  els.apoioMensal.classList.toggle("is-hidden", !mensal);
+  if (mensal) els.apoioMensal.href = mensal;
+}
+
+/* A biblioteca do QR Code só é baixada quando alguém abre o Pix */
+let qrCarregando = null;
+function carregarQr() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  qrCarregando ??= new Promise((ok, falha) => {
+    const tag = document.createElement("script");
+    tag.src = "vendor/qrcode.js";
+    tag.onload = () => (window.qrcode ? ok(window.qrcode) : falha(new Error("qrcode")));
+    tag.onerror = () => { qrCarregando = null; falha(new Error("qrcode")); };
+    document.head.append(tag);
+  });
+  return qrCarregando;
+}
+
+function abrirApoio(valor = 0) {
+  const codigo = pixDoApoio(valor);
+  if (!codigo) return toast("O apoio por Pix ainda não foi configurado.");
+  const v = Number(valor) > 0 ? Number(valor) : 0;
+  els.apoioSub.textContent = v
+    ? `Apoio de ${currency.format(v)}. Muito obrigado!`
+    : "Você escolhe o valor no app do banco. Muito obrigado!";
+  els.apoioPassoValor.textContent = v ? `confira o valor de ${currency.format(v)}` : "digite o valor que quiser";
+  els.apoioCodigo.value = codigo;
+  const { nome, cidade } = CONFIG.pix || {};
+  els.apoioRecebedor.textContent = nome
+    ? `O banco vai mostrar como recebedor: ${textoPix(nome, 25)}${cidade ? ` · ${textoPix(cidade, 15)}` : ""}`
+    : "";
+  els.apoioQr.innerHTML = "";
+  els.apoioQr.classList.add("is-carregando");
+  els.apoioDlg.classList.remove("is-hidden");
+  els.apoioDlg.querySelector(".apoio-box").scrollTop = 0;
+  carregarQr()
+    .then((qrcode) => {
+      if (els.apoioCodigo.value !== codigo) return; // trocou de valor no meio
+      const qr = qrcode(0, "M");
+      qr.addData(codigo);
+      qr.make();
+      els.apoioQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 3, scalable: true, alt: "QR Code do Pix" });
+    })
+    .catch(() => { els.apoioQr.classList.add("is-hidden"); })
+    .finally(() => els.apoioQr.classList.remove("is-carregando"));
+}
+
+const fecharApoio = () => {
+  els.apoioDlg.classList.add("is-hidden");
+  els.apoioQr.classList.remove("is-hidden");
+};
+
+async function copiarPix() {
+  const codigo = els.apoioCodigo.value;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(codigo);
+    ok = true;
+  } catch {
+    // navegadores antigos ou sem permissão: seleciona e usa o comando clássico
+    els.apoioCodigo.focus();
+    els.apoioCodigo.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+  }
+  toast(ok ? "Código copiado. Agora é só colar no app do banco." : "Não deu para copiar sozinho: segure o código e copie.");
+}
+
 /* ── capa da meta (e onde o dinheiro está) ─────────────────── */
 const capaRascunho = { id: "", emoji: "", cor: "", foto: "" };
 
@@ -1552,6 +1644,7 @@ function renderGoals() {
 
 function renderAccount() {
   renderNotifStatus();
+  renderApoio();
   if (!state.user) return;
   els.accountName.value = state.user.name;
   els.accountEmail.value = state.user.email;
@@ -3021,6 +3114,8 @@ function cmdActions() {
     { label: "Personalizar meta (capa e lugar)", hint: "Ação", run: () => abrirCapa() },
     { label: "Corrigir meta pela inflação", hint: "Ação", run: () => { showScreen("plan"); els.inflaCard.scrollIntoView({ behavior: "smooth", block: "center" }); } },
     { label: "Instalar aplicativo", hint: "Ação", run: promptInstall },
+    ...(pixDoApoio() ? [{ label: "Apoiar o Poupaê com Pix", hint: "Ação", run: () => { showScreen("account"); abrirApoio(0); } }] : []),
+    { label: "Política de privacidade", hint: "Ação", run: () => window.open("privacidade.html", "_blank", "noopener") },
     { label: "Sair da conta", hint: "Ação", run: logout },
   ];
   const goals = state.goals.map((g) => ({ label: `Abrir meta: ${g.name}`, hint: "Meta", run: () => openGoal(g.id) }));
@@ -3173,6 +3268,14 @@ els.capaFotoInput.addEventListener("change", (e) => {
   escolherFotoCapa(arquivo);
 });
 els.capaFotoRemover.addEventListener("click", () => { capaRascunho.foto = ""; pintarRascunho(); });
+els.apoioValores.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-apoio]");
+  if (b) abrirApoio(Number(b.dataset.apoio));
+});
+els.apoioCopiar.addEventListener("click", copiarPix);
+els.apoioFechar.addEventListener("click", fecharApoio);
+els.apoioDlg.addEventListener("click", (e) => { if (e.target === els.apoioDlg) fecharApoio(); });
+els.apoioCodigo.addEventListener("focus", () => els.apoioCodigo.select());
 els.capaCancel.addEventListener("click", fecharCapa);
 els.capaSave.addEventListener("click", salvarCapa);
 els.capaDlg.addEventListener("click", (e) => { if (e.target === els.capaDlg) fecharCapa(); });
@@ -3355,6 +3458,10 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "Escape" && !els.saldoDlg.classList.contains("is-hidden")) {
     fecharSaldo();
+    return;
+  }
+  if (event.key === "Escape" && !els.apoioDlg.classList.contains("is-hidden")) {
+    fecharApoio();
     return;
   }
   if (event.key === "Escape" && !els.capaDlg.classList.contains("is-hidden")) {

@@ -3,7 +3,7 @@
 
 /* Ao mudar a versão, atualize também os dois selos .app-version
    do index.html — são eles que revelam qual versão o aparelho roda. */
-const VERSION = "poupae-v53";
+const VERSION = "poupae-v54";
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -13,7 +13,9 @@ const SHELL = [
   "./styles.css",
   "./core.js",
   "./nuvem.js",
+  "./config.js",
   "./app.js",
+  "./privacidade.html",
   "./manifest.webmanifest",
   "./icons/logo-mark.png",
   "./icons/icon-192.png",
@@ -63,14 +65,24 @@ self.addEventListener("fetch", (event) => {
 
   // navegação: rede primeiro (pega atualizações), cai para o cache offline
   if (request.mode === "navigate") {
+    /* páginas avulsas (privacidade.html, testes.html) ficam com o próprio
+       nome no cache — se fossem guardadas como index.html, o app aberto
+       offline mostraria a política no lugar das metas */
+    const avulsa = /\.html$/i.test(url.pathname) && !/\/index\.html$/i.test(url.pathname);
     event.respondWith(
       fetch(request, { cache: "no-cache" })
         .then((response) => {
-          const copy = response.clone();
-          caches.open(SHELL_CACHE).then((c) => c.put("./index.html", copy));
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((c) => c.put(avulsa ? request : "./index.html", copy));
+          }
           return response;
         })
-        .catch(() => caches.match("./index.html").then((r) => r || caches.match("./")))
+        .catch(() =>
+          avulsa
+            ? caches.match(request, { ignoreSearch: true }).then((r) => r || caches.match("./index.html"))
+            : caches.match("./index.html").then((r) => r || caches.match("./"))
+        )
     );
     return;
   }

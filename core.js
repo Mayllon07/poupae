@@ -716,3 +716,64 @@ function nivelDe(xp) {
   const proximo = NIVEIS[nivel] ? NIVEIS[nivel].nome : nome;
   return { nivel, nome, piso, teto, proximo, falta: teto - xp, pct: ((xp - piso) / (teto - piso)) * 100 };
 }
+
+/* ── Pix (apoio ao Poupaê) ───────────────────────────────────
+   Monta o "Pix Copia e Cola" (BR Code estático do Banco Central):
+   uma sequência de campos ID + tamanho (2 dígitos) + valor, com um
+   CRC16 no fim. Funciona em qualquer app de banco, sem intermediário
+   e sem taxa — o dinheiro cai direto na chave configurada. */
+function campoPix(id, valor) {
+  const v = String(valor);
+  return id + String(v.length).padStart(2, "0") + v;
+}
+
+/* Nome e cidade vão sem acento e em maiúsculas: alguns bancos
+   recusam o código com caracteres fora do ASCII. */
+function textoPix(texto, max) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9 .\-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase()
+    .slice(0, max)
+    .trim();
+}
+
+/* CRC16-CCITT (polinômio 0x1021, início 0xFFFF), como pede o manual do BR Code */
+function crc16Pix(texto) {
+  let crc = 0xffff;
+  for (let i = 0; i < texto.length; i += 1) {
+    crc ^= texto.charCodeAt(i) << 8;
+    for (let b = 0; b < 8; b += 1) {
+      crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+      crc &= 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/* Retorna null quando falta a chave — é o sinal para o app esconder o apoio */
+function pixCopiaECola({ chave, nome, cidade, valor, txid, mensagem } = {}) {
+  const k = String(chave || "").trim();
+  if (!k) return null;
+  const msg = textoPix(mensagem, 40);
+  const base = campoPix("00", "br.gov.bcb.pix") + campoPix("01", k);
+  // o campo 26 inteiro cabe em 99 caracteres: com chave longa, a mensagem sai
+  const comMsg = msg ? base + campoPix("02", msg) : base;
+  const conta = comMsg.length <= 99 ? comMsg : base;
+  const v = Number(valor);
+  const corpo =
+    campoPix("00", "01") +
+    campoPix("26", conta) +
+    campoPix("52", "0000") +
+    campoPix("53", "986") +
+    (Number.isFinite(v) && v > 0 ? campoPix("54", v.toFixed(2)) : "") +
+    campoPix("58", "BR") +
+    campoPix("59", textoPix(nome, 25) || "POUPAE") +
+    campoPix("60", textoPix(cidade, 15) || "BRASIL") +
+    campoPix("62", campoPix("05", String(txid || "***").replace(/[^A-Za-z0-9*]/g, "").slice(0, 25) || "***")) +
+    "6304";
+  return corpo + crc16Pix(corpo);
+}

@@ -2706,3 +2706,95 @@ html[data-theme="light"] .pref input:not(:checked)::after { background: #ffffff;
     font-size: 16px;
   }
 }
+
+/* ── v54: apoio por Pix e links legais ───────────────────── */
+.apoio { padding: clamp(20px, 2.6vw, 30px); display: grid; gap: 14px; max-width: 620px; margin-top: 16px; }
+.apoio-topo { display: flex; gap: 14px; align-items: flex-start; }
+.apoio-emoji {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  font-size: 1.3rem;
+  background: color-mix(in srgb, var(--series-1) 14%, transparent);
+}
+.apoio h3 { margin-bottom: 4px; }
+.apoio p { font-size: 0.85rem; line-height: 1.55; }
+.apoio-valores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.apoio-valores button {
+  min-height: 44px;
+  padding: 10px 8px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-brd);
+  background: color-mix(in srgb, var(--surface-1) 30%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 220ms var(--ease), transform 220ms var(--ease-pop), background 220ms var(--ease);
+}
+.apoio-valores button:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--series-1) 45%, transparent); }
+.apoio-valores button:active { transform: scale(0.97); }
+.apoio-valores button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.apoio-valores button[data-apoio="0"] { font-weight: 500; color: var(--ink-2); }
+.apoio > .btn { justify-self: start; text-decoration: none; }
+
+.apoio-box { max-height: calc(100dvh - 12vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+/* o QR Code precisa de fundo claro para qualquer câmera ler — inclusive no tema escuro */
+.apoio-qr {
+  justify-self: center;
+  width: min(220px, 62vw);
+  aspect-ratio: 1;
+  padding: 6px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.apoio-qr svg { display: block; width: 100%; height: 100%; }
+.apoio-qr.is-carregando { background: color-mix(in srgb, #ffffff 70%, transparent); animation: apoio-pulsa 1.1s ease-in-out infinite alternate; }
+@keyframes apoio-pulsa { to { opacity: 0.55; } }
+#apoioCodigo {
+  resize: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px; /* 16px evita o zoom automático do Safari */
+  line-height: 1.4;
+  word-break: break-all;
+}
+.apoio-passos { display: grid; gap: 6px; padding-left: 1.2em; font-size: 0.85rem; color: var(--ink-2); line-height: 1.5; }
+.apoio-passos b { color: var(--ink); font-weight: 600; }
+.apoio-recebedor { font-size: 0.78rem; color: var(--ink-3); text-align: center; }
+.apoio-recebedor:empty { display: none; }
+
+.legal-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; font-size: 0.8rem; color: var(--ink-3); }
+.legal-links a, .auth-aceite a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.legal-links a:hover, .auth-aceite a:hover { color: var(--series-1); }
+.auth-aceite { margin-top: 12px; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); text-align: center; }
+
+.apoio-qr-legenda { display: none; }
+/* no celular o caminho é copiar e colar: o QR (útil só para outro
+   aparelho) desce para o fim e encolhe */
+@media (max-width: 620px) {
+  .apoio-recebedor { order: 3; }
+  .apoio-qr-legenda { display: block; order: 4; font-size: 0.8rem !important; color: var(--ink-3); text-align: center; margin-top: 4px; }
+  .apoio-qr { order: 5; width: min(168px, 48vw); }
+  #apoioFechar { order: 6; }
+}
+@media (max-width: 440px) {
+  .apoio-valores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .apoio-valores button[data-apoio="0"] { grid-column: 1 / -1; }
+}
+.field > textarea {
+  display: block;
+  width: 100%;
+  padding: 24px 14px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-brd);
+  background: color-mix(in srgb, var(--surface-1) 42%, transparent);
+  color: var(--ink-2);
+  outline: none;
+}
+.field > textarea + span { transform: translateY(-9px) scale(0.76); color: var(--series-1); }
+.field > textarea:focus { border-color: color-mix(in srgb, var(--series-1) 55%, transparent); }

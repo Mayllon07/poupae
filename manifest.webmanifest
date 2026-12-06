@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Poupaê — metas financeiras",
   "short_name": "Poupaê",
   "description": "Transforme um valor distante numa rota de pequenos depósitos: plano calculado, marcos visuais e conquistas.",
@@ -7,10 +8,17 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#050d0a",
-  "theme_color": "#050d0a",
-  "categories": ["finance", "productivity", "lifestyle"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": [
+    "finance",
+    "productivity",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -42,19 +50,72 @@
       "name": "Concluir depósito",
       "short_name": "Depósitos",
       "url": "./?tela=deposits",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Ver meu plano",
       "short_name": "Plano",
       "url": "./?tela=plan",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Criar nova meta",
       "short_name": "Nova meta",
       "url": "./?tela=nova",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "loja/1-inicio.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Início: a meta e o progresso"
+    },
+    {
+      "src": "loja/2-plano.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Plano: evolução prevista até o prazo"
+    },
+    {
+      "src": "loja/3-depositos.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Depósitos: marque cada um"
+    },
+    {
+      "src": "loja/4-niveis.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Conquistas e níveis"
+    },
+    {
+      "src": "loja/5-desafios.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Desafios prontos para começar"
     }
   ]
 }
